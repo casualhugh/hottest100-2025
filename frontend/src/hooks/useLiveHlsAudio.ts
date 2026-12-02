@@ -9,11 +9,17 @@ export function useLiveHlsAudio() {
   const hlsRef = useRef<Hls | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
+  const [error, setError] = useState("");
 
   // Init HLS
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
+    const update = () => setIsPlaying(!audio.paused);
+    const failed = () => { setIsPlaying(false); setError("Radio playback was interrupted. Press play to retry."); };
+    audio.addEventListener("play", update);
+    audio.addEventListener("pause", update);
+    audio.addEventListener("error", failed);
 
     if (audio.canPlayType("application/vnd.apple.mpegurl")) {
       audio.src = STREAM_URL;
@@ -25,11 +31,15 @@ export function useLiveHlsAudio() {
       });
 
       hls.loadSource(STREAM_URL);
+      hls.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) failed(); });
       hls.attachMedia(audio);
       hlsRef.current = hls;
     }
 
     return () => {
+      audio.removeEventListener("play", update);
+      audio.removeEventListener("pause", update);
+      audio.removeEventListener("error", failed);
       hlsRef.current?.destroy();
       hlsRef.current = null;
     };
@@ -39,8 +49,8 @@ export function useLiveHlsAudio() {
     const audio = audioRef.current;
     if (!audio) return;
     
-    await audio.play();
-    setIsPlaying(true);
+    try { setError(""); await audio.play(); }
+    catch { setError("Couldn’t start the radio. Check your connection and try again."); }
   };
 
   const pause = () => {
@@ -52,12 +62,13 @@ export function useLiveHlsAudio() {
   };
 
   const toggle = () => {
-    isPlaying ? pause() : play();
+    if (isPlaying) pause(); else void play();
   };
 
   return {
     audioRef,
     isPlaying,
+    error,
     play,
     pause,
     toggle,

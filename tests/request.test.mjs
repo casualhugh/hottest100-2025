@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ApiError, requestJson } from '../frontend/src/game/request.ts';
+import { readTransfer, writeTransfer } from '../frontend/src/game/transfer.ts';
+
+test('requests preserve terminal HTTP errors for workflow recovery', async () => {
+  const original = globalThis.fetch;
+  try {
+    for (const status of [401, 403, 404, 500]) {
+      globalThis.fetch = async () => new Response(JSON.stringify({ message: 'Game unavailable' }), { status });
+      await assert.rejects(requestJson('http://test.invalid'), e => e instanceof ApiError && e.status === status && e.message === 'Game unavailable');
+    }
+  } finally { globalThis.fetch = original; }
+});
+test('a hanging request aborts on timeout and does not block future requests', async () => {
+  const original = globalThis.fetch;
+  let aborted = false;
+  try {
+    globalThis.fetch = (_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => { aborted = true; reject(signal.reason); }, { once: true });
+    });
+    await assert.rejects(requestJson('http://test.invalid', {}, 10), e => e instanceof ApiError && e.code === 'timeout');
+    assert.equal(aborted, true);
+    globalThis.fetch = async () => new Response(JSON.stringify({ recovered: true }));
+    assert.deepEqual(await requestJson('http://test.invalid'), { recovered: true });
+  } finally { globalThis.fetch = original; }
+});
+test('caller cancellation aborts work without being misreported as a timeout', async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = (_url, { signal }) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+    const controller = new AbortController();
+    const pending = requestJson('http://test.invalid', { signal: controller.signal });
+    controller.abort();
+    await assert.rejects(pending, e => e.name === 'AbortError');
+  } finally { globalThis.fetch = original; }
+});
+test('guest transfer proof survives reload and storage failures stop preparation', () => {
+  const values = new Map();
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  const proof = { guestToken: 'test-only-proof', guestId: 'guest', accountId: 'account' };
+  writeTransfer(storage, 'pending', proof);
+  assert.deepEqual(readTransfer(storage, 'pending'), proof);
+  values.set('pending', '{broken'); assert.equal(readTransfer(storage, 'pending'), undefined);
+  values.set('pending', JSON.stringify({ guestToken: 123 })); assert.equal(readTransfer(storage, 'pending'), undefined);
+  assert.throws(() => writeTransfer({ setItem() { throw new Error('Storage blocked'); } }, 'pending', proof), /Storage blocked/);
+});

@@ -1,1 +1,35 @@
 Jan2025
+**/node_modules/
+frontend/dist/
+frontend/.env.local
+backend/pocketbase.exe
+backend/pocketbase_*.zip
+backend/CHANGELOG.md
+backend/LICENSE.md
+backend/pb_data/
+backend/pb_test_data/
+backend/pb_local_data/
+backend/pb_hooks/types.d.ts
+backend/pb_public/
+*.log
+test-results/
+playwright-report/
+.env
+frontend/public/ocr/
+frontend/audit-local.json
+
+# Local catalogue sources, handwritten rules and generated import payloads.
+/2026-list.json
+/official.csv
+/official.json
+/with_rules.csv
+/data/
+/frontend/public/catalogue-*.json
+/tests/fixtures/*.png
+
+# Downloaded executables, archives and database artifacts.
+*.exe
+*.zip
+*.db
+*.db-shm
+*.db-wal

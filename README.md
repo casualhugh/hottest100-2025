@@ -1,100 +1,116 @@
-# Hottest 100 Drinking Game
+# Hottest 100 Game
 
-This game uses [PocketBase](https://pocketbase.io/) as its backend. and React with vite as the front end.
+React/Vite frontend with a PocketBase backend. The annual rebuild adds guest joining, social host accounts, optional votes, separate display/host controls and browser-only screenshot recognition. See [IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md) for the agreed scope.
 
----
+## Local rehearsal
 
-## Setup Guide
+Use Node.js 22.18+ (tests use built-in TypeScript stripping) and **PocketBase 0.43.0**. Download the appropriate binary from [the pinned release](https://github.com/pocketbase/pocketbase/releases/tag/v0.43.0); on Windows place `pocketbase.exe` in `backend/`. Binaries and local databases are ignored by git.
 
-### 1. Prepare the Server
-- Start a VPS (I use aws ec2 with the minimum specs) and SSH into it.
-- Make sure `git` and `unzip` are installed (example for CentOS/Amazon Linux):
+From the repository root:
 
-```bash
-sudo yum update
-sudo yum install git unzip
+```powershell
+cd frontend
+npm ci
+cd ..
+./utils/start-local.ps1
 ```
 
-### 2. Download PocketBase
-- Go to [PocketBase releases](https://pocketbase.io/docs/) and copy the latest Linux binary link.
-- Example:
+The launcher enables `HOTTEST_LOCAL=1`, applies migrations to `backend/pb_local_data`, and serves only on `127.0.0.1:8090`. Use this fresh rehearsal database, never last year's database. On Linux/macOS, from `backend/`:
 
-```bash
-wget https://github.com/pocketbase/pocketbase/releases/download/v0.36.1/pocketbase_0.36.1_linux_amd64.zip
-unzip pocketbase_0.36.1_linux_amd64.zip
+After pulling backend changes, stop and restart the local launcher to load hooks and apply new migrations. The guest-transfer recovery change adds a locked `guest_transfers` collection; it stores hashed retry proofs, never screenshot images or raw OCR output.
+
+```sh
+./pocketbase migrate up --dir=pb_local_data --migrationsDir=pb_migrations --hooksDir=pb_hooks
+HOTTEST_LOCAL=1 ./pocketbase serve --http=127.0.0.1:8090 --dir=pb_local_data --migrationsDir=pb_migrations --hooksDir=pb_hooks --automigrate=false
 ```
 
-### 3. Clone the Service
-```bash
-git clone https://github.com/casualhugh/hottest100-2025 service
+In a second terminal, from the repository root:
+
+```powershell
+node utils/seed-local.mjs
+cd frontend
+npm run dev -- --host 127.0.0.1
 ```
 
-### 4. Move PocketBase to Backend
-```bash
-mv pocketbase*/pocketbase service/backend
-cd service/backend
+Open http://127.0.0.1:5173. Sign in using **Use local rehearsal host** to create a party without provider credentials. Open `/simulator` for next/pause/reset and event phase controls. Open the game display in another tab. `/pair` creates a TV pairing code that the host approves from their controls; it grants read-only display access. A join code does not grant host access.
+
+Optional accelerated playback, from the repository root:
+
+```powershell
+node utils/simulate.mjs 15
 ```
 
-### 5. Initialize PocketBase
-- Start the backend:
-```bash
-./pocketbase serve api.hottest100game.com
-```
-*(Make sure Route 53 is configured for `api.hottest100game.com`.)*
+Stop with Ctrl+C; this plays up to 100 tracks, 15 seconds apart. Seeding and simulation require both a loopback HTTP URL and the backend's explicit local-mode marker. The production ABC poller skips local mode. Never enable `HOTTEST_LOCAL` on an externally accessible service: it exposes test host creation.
 
-- Or create a superuser:
-```bash
-./pocketbase superuser create EMAIL PASSWORD
-```
+The frontend defaults to localhost in development. Set `VITE_API_URL` in `frontend/.env.local` to override it; see `frontend/.env.example`. Production defaults to `https://api.hottest100game.com`; set the intended API URL explicitly in Amplify. Never put administrator tokens or feed keys in `VITE_` variables.
 
----
+## Checks
 
-### 6. Configure Route 53
-- Point `api.hottest100game.com` to the public IPv4 address of your EC2 instance.
+For the full manual phone/TV/laptop acceptance pass, use [USER_ACCEPTANCE_CHECKLIST.md](USER_ACCEPTANCE_CHECKLIST.md). It includes a short party rehearsal, recovery/edge cases and a results log.
 
----
+From `frontend/`:
 
-### 7. Set up PocketBase as a Service
-```bash
-cp ~/service/backend/pocketbase.service /lib/systemd/system/pocketbase.service
-systemctl enable pocketbase.service
-systemctl start pocketbase
-```
-You may have to do a daemon reload note if your folder structure is different you make have to change the service file
-
----
-
-### 8. Configure Backend via Browser
-- Open: [https://www.api.hottest100game.com/_/](https://www.api.hottest100game.com/_/)
-- Log in with your superuser email/password.
-- Go to **Settings → Import Collections** and upload `schema/pb_schema.json`.
-- Review and accept any changes.
-
----
-
-### 9. Host the Frontend (via AWS Amplify)
-- Follow Amplify's Git setup guide and point to the `frontend` folder of this repo.
-- Use `npm run build` (or `yarn build`) for the build command.
-- Example build settings:
-
-```yaml
-version: 1
-appRoot: frontend
-frontend:
-  phases:
-    preBuild:
-      commands:
-        - npm ci
-    build:
-      commands:
-        - npm run build
-  artifacts:
-    baseDirectory: dist
-    files:
-      - '**/*'
-  cache:
-    paths:
-      - node_modules/**/*
+```powershell
+npm test
+npm run lint
+npm run build
+npm run test:api
+npm run test:e2e
 ```
 
-- Add the custom domain `https://www.hottest100game.com` to point to this
+API checks require the local backend and seeded catalogue. Browser checks require both local servers; Playwright uses installed Microsoft Edge. They cover guest joining, partial vote saves, phone rule sizing, read-only TV pairing and synthetic image OCR. API checks exercise permissions, pairing, vote limits, deduplication, feedback and guest transfer. Integration tests modify rehearsal data; use the simulator reset afterwards.
+
+Dev and build commands prepare same-origin OCR workers, WASM and English assets from installed dependencies. Images are processed in a browser worker. Synthetic OCR checks do not establish recognition quality on real Triple j screenshots or mobile performance.
+
+## Annual catalogue and rules
+
+Run commands from the repository root. The editable source for this year is `data/rules-2026.csv`.
+
+Catalogue sources, rules CSVs, import payloads and generated public catalogues are deliberately excluded from git. After a fresh clone, transfer the source JSON and rules CSV separately, then generate the catalogue before seeding, browser tests or deployment. The deployed frontend still needs the generated `frontend/public/catalogue-YEAR.json`.
+
+```powershell
+# Create a new CSV; refuses to overwrite an existing file.
+node utils/catalogue.mjs export 2026-list.json 2026 data/rules-2026.csv
+# After editing rules, regenerate both frontend and backend data.
+node utils/catalogue.mjs build 2026-list.json 2026 data/rules-2026.csv
+```
+
+The supplied catalogue has 997 tracks, including 30 without Spotify IDs. Fallback IDs derive from title and artist. CSV supports Unicode, quotes and multiline rules. Empty rules remain valid drafts and are counted during generation. Keep IDs and year columns intact when editing.
+
+`node utils/seed-local.mjs` imports into rehearsal. For an operator import, set `PB_URL` and `PB_ADMIN_TOKEN` in the current shell, then run `node utils/import-catalogue.mjs data/import-2026.json` to preview. Add `--apply` only for the intended fresh annual database. This creates or updates records by stable ID, including rule changes.
+
+## Deployment preparation
+
+For a preview at `/_/` with a public holding page at `/`, set `VITE_APP_BASE_PATH=/_` before building. When ready to launch, set it to `/` and rebuild/redeploy. See [PREVIEW_DEPLOYMENT.md](PREVIEW_DEPLOYMENT.md) for hosting rewrites, invitations, OAuth and launch checks. The preview path is not password protection.
+
+Use PocketBase **0.43.0** consistently; the Dockerfile pins it and includes hooks and migrations. Take and verify a database backup before schema changes. These migrations are for a fresh annual database; do not apply them to the previous event's live data. Schema rollback requires restoring a backup.
+
+For a native installation, copy `backend/pb_hooks` and `backend/pb_migrations` beside the binary, apply `pocketbase migrate up` to the intended data directory, then serve with explicit bind/TLS configuration. For Docker, persist `/pb/pb_data` and configure your reverse proxy/TLS. Configure a dedicated unprivileged service user and bounded journal/container logs; the historical `pocketbase.service` needs those changes before production use.
+
+In the PocketBase dashboard:
+
+- Configure Google and Apple OAuth credentials and callback URLs. Password registration is not part of the user flow. Validate both providers and guest-to-account transfer in the target environment; Apple web sign-in and credential renewal need separate operator setup.
+- Review the active `events` record: year, session, timestamps, enabled state, phase, delay and finish message. Seed dates are provisional configuration, not a verified broadcast schedule.
+- Import the matching year's catalogue, finish song rules and rehearse permissions before publishing.
+- Keep `HOTTEST_LOCAL` unset. Enable `feed_enabled` when ready for real ABC metadata.
+
+The backend has a once-per-minute feed fallback. For 10-second polling, set the same 32+ character `HOTTEST_FEED_KEY` on PocketBase and a supervised Node process running `node utils/feed-worker.mjs`. Set its `PB_URL`; remote connections require HTTPS. The worker accepts no synthetic input. Unknown tracks and missing ranks require operator reconciliation; do not assume every feed entry provides a countdown position.
+
+Amplify Hosting build settings are managed in the Amplify UI; no repository build specification overrides them. Use Node 22, install dependencies with `npm ci --include=dev` and build with `npm run build` from `frontend/`, publishing its `dist/` directory. Set `VITE_APP_BASE_PATH=/_` in Amplify for preview routing; `/` then shows a holding page. Production builds also default to preview when the variable is absent. See [PREVIEW_DEPLOYMENT.md](PREVIEW_DEPLOYMENT.md) for deployment, catalogue provisioning, SPA rewrites and the deliberate switch to a public launch. Serve `/event-config.json`, catalogue JSON and `/ocr/` assets as real static files.
+
+## Event shutdown and next year
+
+While the backend is running, set the intended finish configuration and export a public snapshot:
+
+```powershell
+# PB_URL selects the backend whose public configuration is exported.
+node utils/snapshot-event.mjs
+```
+
+Build and publish the frontend with that snapshot **before** removing the backend. Test a fresh browser with the backend unavailable: it must show scheduled/finished messaging from bundled configuration. An outage during live hours must show unavailability. A temporary live override is exported as `auto` to avoid freezing the site live indefinitely.
+
+Export private feedback through operator access and back up the active event before teardown. Keep catalogue/rule sources and migrations. Start next year with fresh users, parties and votes, update event settings and regenerate the catalogue and snapshot.
+
+## Validation still required
+
+Real Google/Apple sign-in, both current-year vote-image layouts, OCR on iPhone Safari and Android Chrome, ABC metadata/audio timing, backup restoration and representative concurrency/load rehearsal remain release checks. Desktop synthetic tests alone do not establish these results. No production deployment is part of local implementation.

@@ -1,8 +1,8 @@
 import React from "react";
-import AppRoutes from "./routes/AppRoutes";
+import GameApp from "./game/GameApp";
 
 const App: React.FC = () => {
-  return <AppRoutes />;
+  return <GameApp />;
 };
 
 export default App;
