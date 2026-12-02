@@ -50,6 +50,10 @@ test('preview root is a holding page without game API calls or radio', async ({ 
   await expect(page.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
   await expect(page.locator('audio')).toHaveCount(0);
   expect(requests).toEqual([]);
+  await page.goto('/how-to-play/');
+  await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+  expect(requests).toEqual([]);
 });
 
 test('preview deep links, invitations and party navigation keep their prefix', async ({ page, baseURL }) => {

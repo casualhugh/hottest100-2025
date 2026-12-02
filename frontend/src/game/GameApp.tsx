@@ -613,7 +613,7 @@ function PublicHoldingPage() {
       </div>
       <p><time dateTime={startsAt}>23 January 2027 · Midday AEST</time></p>
     </div>
-    <a className="button secondary" href="/how-to-play"><BookOpen aria-hidden="true" />How to play</a>
+    <a className="subtle" href="/how-to-play">How to play</a>
     <p className="fine">Unofficial. Not affiliated with triple j.</p>
   </main></div>;
 }
@@ -623,7 +623,7 @@ function AppEntry() {
   return destination ? <Navigate to={destination} replace /> : <AppContent />;
 }
 export default function GameApp() {
-  if (APP_BASE_PATH === '/_' && window.location.pathname === '/how-to-play') return <div className="game-app"><main className="panel how-to-play">
+  if (APP_BASE_PATH === '/_' && /^\/how-to-play\/?$/.test(window.location.pathname)) return <div className="game-app"><main className="panel how-to-play">
     <a className="back" href="/"><ArrowLeft aria-hidden="true" />Home</a><h1>How to play</h1><HowToPlayCopy />
   </main></div>;
   if (!isAppPath(window.location.pathname, APP_BASE_PATH)) return <PublicHoldingPage />;
