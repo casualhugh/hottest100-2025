@@ -613,7 +613,7 @@ function PublicHoldingPage() {
       </div>
       <p><time dateTime={startsAt}>23 January 2027 · Midday AEST</time></p>
     </div>
-    <a className="subtle" href="/how-to-play">How to play</a>
+    <a className="button secondary" href="/how-to-play"><BookOpen aria-hidden="true" />How to play</a>
     <p className="fine">Unofficial. Not affiliated with triple j.</p>
   </main></div>;
 }
