@@ -20,7 +20,7 @@ This is a soft launch, not access control. Anyone who knows the preview URL can 
 
 Vite's static asset base stays `/` deliberately. JS/CSS, public event configuration, catalogue JSON and OCR assets remain at `/assets/`, `/event-config.json`, `/catalogue-2026.json` and `/ocr/`. Do not move `dist` into an `_` directory. The router handles the app namespace; no duplicate frontend or backend is required.
 
-The holding page does not mount the game, check user identity, contact PocketBase, start radio playback or show sign-in/game links. URLs outside the preview namespace also show the holding page during a preview build.
+The holding page counts down to 23 January 2027 at midday AEST (UTC+10, or 02:00 UTC), with its date bundled into the frontend so it works without PocketBase or a configuration request. It does not mount the game, check user identity, contact PocketBase, start radio playback or show sign-in/game links. URLs outside the preview namespace also show this countdown during a preview build.
 
 ### Hosting rewrites
 

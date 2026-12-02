@@ -518,9 +518,19 @@ function TransferRecovery() {
   </aside>;
 }
 function PublicHoldingPage() {
+  const now = useClock();
+  // AEST is UTC+10, including when southern states observe daylight saving.
+  const startsAt = '2027-01-23T12:00:00+10:00';
+  const seconds = Math.max(0, Math.floor((Date.parse(startsAt) - now) / 1000));
   return <div className="game-app"><main className="panel home holding-page">
     <h1>Hottest 100<br /><span>The Game</span></h1>
-    <p>The game will be available here soon.</p>
+    <div className="event-message">
+      <p>{seconds > 0 ? 'Counting down to the Hottest 100' : 'The countdown is on'}</p>
+      <div className="countdown" aria-label="Time until countdown">
+        {[[Math.floor(seconds / 86400), 'days'], [Math.floor(seconds / 3600) % 24, 'hours'], [Math.floor(seconds / 60) % 60, 'mins']].map(([n, label]) => <span key={label}><strong>{n}</strong>{label}</span>)}
+      </div>
+      <p><time dateTime={startsAt}>23 January 2027 · Midday AEST</time></p>
+    </div>
     <p className="fine">Unofficial. Not affiliated with triple j.</p>
   </main></div>;
 }

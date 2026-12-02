@@ -26,15 +26,22 @@ async function mockApp(page: Page) {
 
 test('preview root is a holding page without game API calls or radio', async ({ page }) => {
   test.skip(!preview, 'Run against a preview-mode server with TEST_APP_BASE_PATH=/_');
+  await page.clock.install({ time: new Date('2027-01-22T02:00:00Z') });
   const requests: string[] = [];
   await page.route('**/api/**', route => { requests.push(route.request().url()); return route.abort(); });
   for (const path of ['/', '/game/winter', '/_other']) {
     await page.goto(path);
-    await expect(page.getByText('The game will be available here soon.')).toBeVisible();
+    await expect(page.getByText('23 January 2027 · Midday AEST')).toBeVisible();
+    await expect(page.locator('.countdown strong').first()).toHaveText('1');
+    await expect(page.locator('time')).toHaveAttribute('datetime', '2027-01-23T12:00:00+10:00');
     await expect(page.getByRole('link')).toHaveCount(0);
     await expect(page.locator('audio')).toHaveCount(0);
     expect(requests).toEqual([]);
   }
+  await page.clock.fastForward(60000);
+  await expect(page.locator('.countdown strong').first()).toHaveText('0');
+  await expect(page.locator('.countdown strong').nth(1)).toHaveText('23');
+  await expect(page.locator('.countdown strong').nth(2)).toHaveText('59');
 });
 
 test('preview deep links, invitations and party navigation keep their prefix', async ({ page, baseURL }) => {
