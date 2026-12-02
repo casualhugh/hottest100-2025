@@ -25,7 +25,6 @@ test('signed-in standalone display skips party requests and follows fullscreen c
   await page.goto('/play');
   await historyLoaded;
   await expect(page.locator('.connection')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Display settings' }).click();
   await page.getByRole('button', { name: 'Full screen', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Exit full screen', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Exit full screen', exact: true }).click();

@@ -34,7 +34,8 @@ test('preview root is a holding page without game API calls or radio', async ({ 
     await expect(page.getByText('23 January 2027 · Midday AEST')).toBeVisible();
     await expect(page.locator('.countdown strong').first()).toHaveText('1');
     await expect(page.locator('time')).toHaveAttribute('datetime', '2027-01-23T12:00:00+10:00');
-    await expect(page.getByRole('link')).toHaveCount(0);
+    await expect(page.getByRole('link')).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'How to play' })).toHaveAttribute('href', '/how-to-play');
     await expect(page.locator('audio')).toHaveCount(0);
     expect(requests).toEqual([]);
   }
@@ -42,6 +43,13 @@ test('preview root is a holding page without game API calls or radio', async ({ 
   await expect(page.locator('.countdown strong').first()).toHaveText('0');
   await expect(page.locator('.countdown strong').nth(1)).toHaveText('23');
   await expect(page.locator('.countdown strong').nth(2)).toHaveText('59');
+  await page.getByRole('link', { name: 'How to play' }).click();
+  await expect(page).toHaveURL(/\/how-to-play$/);
+  await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible();
+  await expect(page.getByText(/Alex can only whisper/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+  await expect(page.locator('audio')).toHaveCount(0);
+  expect(requests).toEqual([]);
 });
 
 test('preview deep links, invitations and party navigation keep their prefix', async ({ page, baseURL }) => {

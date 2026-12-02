@@ -36,8 +36,10 @@ test('home offers the host a resume action and members their joined games', asyn
   await mockGame(page);
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Resume hosting' })).toHaveAttribute('href', '/game/winter');
-  await expect(page.getByLabel('Your games')).toBeVisible();
-  await page.getByLabel('Your games').selectOption('winter');
+  await page.getByRole('button', { name: 'Choose one of your games' }).click();
+  await page.getByRole('list', { name: 'Your games' }).getByRole('button', { name: /winter/ }).click();
+  await expect(page.getByLabel('Game code', { exact: true })).toHaveValue('winter');
+  await page.getByRole('button', { name: 'Rejoin game', exact: true }).click();
   await expect(page).toHaveURL(/\/game\/winter$/);
   await expect(page.getByRole('button', { name: 'Display settings' })).toBeVisible();
 });

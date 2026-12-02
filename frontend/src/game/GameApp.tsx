@@ -1,6 +1,6 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Copy as CopyIcon, Expand, Eye, EyeOff, LogOut, Minimize, Pause, Pencil, Play as PlayIcon, Settings, Users, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Copy as CopyIcon, Expand, Eye, EyeOff, Headphones, LogOut, Minimize, Pause, Pencil, Play as PlayIcon, Settings, Sparkles, Users, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { api, ApiError, errorText, guest, pb } from './api';
 import { eventPhase, matchVotes, playedIds, searchSongs, visiblePlay } from './core';
@@ -27,13 +27,13 @@ function RadioError() {
   const { radio } = useApp();
   return radio.error ? <p className="audio-error" role="alert">{radio.error}</p> : null;
 }
-function SignOutButton() {
+function SignOutButton({ compact = false }: { compact?: boolean }) {
   const { user } = useApp(); const [confirming, setConfirming] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { if (confirming) dialog.current?.showModal(); else dialog.current?.close(); }, [confirming]);
   if (!user) return null;
   return <>
-    <button className="subtle" onClick={() => { if (user.guest) setConfirming(true); else pb.authStore.clear(); }}>Sign out {user.name}</button>
+    <button className="subtle" aria-label={`Sign out ${user.name}`} onClick={() => { if (user.guest) setConfirming(true); else pb.authStore.clear(); }}>{compact ? 'Sign out' : `Sign out ${user.name}`}</button>
     <dialog ref={dialog} className="confirmation-dialog" aria-labelledby="guest-signout-title" onCancel={e => { e.preventDefault(); setConfirming(false); }}>
       <h2 id="guest-signout-title">Sign out as a guest?</h2>
       <p>You haven't linked an account. Signing out may lose your access to your games and votes on this device.</p>
@@ -81,8 +81,8 @@ function Copy({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false), [error, setError] = useState('');
   return <><button className="secondary" onClick={() => { void navigator.clipboard.writeText(text).then(() => { setCopied(true); setError(''); }).catch(() => setError('Copy is unavailable. Select the invite link below.')); }}>{copied ? <Check aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}{copied ? 'Copied!' : label}</button>{error && <><Notice text={error} /><input aria-label="Invite link" readOnly value={text} onFocus={e => e.target.select()} /></>}</>;
 }
-function Frame({ children, title, backTo = '/', backLabel }: { children: React.ReactNode; title: string; backTo?: string; backLabel?: string }) {
-  return <main className="panel"><div className="panel-toolbar"><Link className="back" to={backTo}><ArrowLeft aria-hidden="true" />{backLabel ?? (backTo === '/' ? 'Home' : 'Back to game')}</Link><RadioButton /></div><RadioError /><h1>{title}</h1>{children}</main>;
+function Frame({ children, title, backTo = '/', backLabel, className = '' }: { children: React.ReactNode; title: string; backTo?: string; backLabel?: string; className?: string }) {
+  return <main className={`panel ${className}`}><div className="panel-toolbar"><Link className="back" to={backTo}><ArrowLeft aria-hidden="true" />{backLabel ?? (backTo === '/' ? 'Home' : 'Back to game')}</Link><RadioButton /></div><RadioError /><h1>{title}</h1>{children}</main>;
 }
 function EventMessage({ event }: { event: EventConfig }) {
   const now = useClock(); const phase = eventPhase(event, now);
@@ -96,28 +96,84 @@ function EventMessage({ event }: { event: EventConfig }) {
 }
 function Home() {
   const { event, online, user } = useApp(); const [code, setCode] = useState('');
+  const [gamesOpen, setGamesOpen] = useState(false);
   const location = useLocation();
   const memberships = usePoll<GameSummary[]>(user ? `my-games:${user.id}` : '', signal => api('/my-games', undefined, 'GET', signal), 15000);
-  const hosted = memberships.data?.find(game => game.owner === user?.id);
+  const myGames = user && !memberships.error && !memberships.stale ? memberships.data || [] : [];
+  const hosted = myGames.find(game => game.owner === user?.id);
+  const rejoining = myGames.some(game => game.game_code === code.trim().toLowerCase());
   const navigate = useNavigate(); const phase = event && eventPhase(event);
+  const canPlay = online && phase !== 'finished' && phase !== 'unavailable';
   return <main className="panel home"><div className="home-radio"><RadioButton /></div><RadioError /><h1>Hottest 100<br /><span>The Game</span></h1>
     {event && <EventMessage event={event} />}
     {location.state?.notice && <p className="home-notice" role="status">{location.state.notice}</p>}
-    {online && phase !== 'finished' && phase !== 'unavailable' && <>
-      <form onSubmit={e => { e.preventDefault(); if (code.trim()) navigate(`/join/${encodeURIComponent(code.trim().toLowerCase())}`); }}>
-        <div className="inline"><input id="game-code" list="recent-games" autoCapitalize="none" autoCorrect="off" maxLength={30} placeholder="Enter code" value={code} onChange={e => setCode(e.target.value)} required /><button>Join game<ArrowRight aria-hidden="true" /></button></div>
-        {!!memberships.data?.length && <datalist id="recent-games">{memberships.data.map(game => <option key={game.id} value={game.game_code}>{game.owner === user?.id ? 'Hosting' : 'Joined game'}</option>)}</datalist>}
+    {canPlay && <>
+      <form onSubmit={e => { e.preventDefault(); if (code.trim()) navigate(`/${rejoining ? 'game' : 'join'}/${encodeURIComponent(code.trim().toLowerCase())}`); }}>
+        <div className="inline">
+          <div className="home-code-field" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setGamesOpen(false); }} onKeyDown={e => { if (e.key === 'Escape') setGamesOpen(false); }}>
+            <input id="game-code" aria-label="Game code" autoComplete="off" autoCapitalize="none" autoCorrect="off" maxLength={30} placeholder={myGames.length ? 'Enter code or choose a game' : 'Enter code'} value={code} onFocus={() => { if (myGames.length) setGamesOpen(true); }} onChange={e => { setCode(e.target.value); setGamesOpen(false); }} required />
+            {!!myGames.length && <button className="home-games-toggle" type="button" aria-label="Choose one of your games" aria-expanded={gamesOpen} aria-controls="home-member-games" onClick={() => setGamesOpen(value => !value)}><ChevronDown aria-hidden="true" /></button>}
+            {gamesOpen && !!myGames.length && <ul className="home-member-games" id="home-member-games" aria-label="Your games">{myGames.map(game => <li key={game.id}><button type="button" onClick={() => { setCode(game.game_code); setGamesOpen(false); }}>{game.game_code}<span>{game.owner === user?.id ? 'Hosting' : 'Joined'}</span></button></li>)}</ul>}
+          </div>
+          <button>{rejoining ? 'Rejoin game' : 'Join game'}<ArrowRight aria-hidden="true" /></button>
+        </div>
       </form>
-      {!!memberships.data?.length && <label className="recent-game-picker">Your games<select value="" onChange={e => { if (e.target.value) navigate(`/game/${e.target.value}`); }}><option value="">Rejoin a game...</option>{memberships.data.map(game => <option key={game.id} value={game.game_code}>{game.game_code}{game.owner === user?.id ? ' · hosting' : ''}</option>)}</select></label>}
-      <Link className="button" to={hosted ? `/game/${hosted.game_code}` : user && !user.guest ? '/new' : '/login?next=/new'}><Users aria-hidden="true" />{hosted ? 'Resume hosting' : 'Host a game'}<ChevronRight aria-hidden="true" /></Link>
-      <Link className="button secondary" to="/play">Just play</Link>
-      <Link className="subtle" to="/pair">Connect this TV to a party</Link>
-      {(!user || user.guest) && <Link className="subtle" to="/login?next=%2F">{user?.guest ? 'Sign in to keep your games' : 'Sign in to find your games'}</Link>}
+      <div className="home-actions">
+        <Link className="button secondary" to="/play"><PlayIcon aria-hidden="true" />Just the drinking rules</Link>
+        <Link className="button" to={hosted ? `/game/${hosted.game_code}` : user && !user.guest ? '/new' : '/login?next=/new'}><Users aria-hidden="true" />{hosted ? 'Resume hosting' : 'Host a game'}</Link>
+      </div>
     </>}
     {!online && phase !== 'finished' && <p role="status" className="muted">{phase === 'live' ? 'The game server is unavailable. Reconnecting…' : 'Party setup will be available when the game server is online.'}</p>}
-    <SignOutButton />
+    <nav className="home-links" aria-label="More options">
+      {canPlay && <Link className="subtle" to="/pair">Enable TV mode</Link>}
+      <Link className="subtle" to="/how-to-play">How to play</Link>
+      <div className="home-auth">
+        {canPlay && (!user || user.guest) && <Link className="subtle" to="/login?next=%2F" aria-label={user?.guest ? 'Sign in to keep your games' : 'Sign in to find your games'}>Sign in</Link>}
+        <SignOutButton compact />
+      </div>
+    </nav>
     <p className="fine">Unofficial. Not affiliated with triple j.</p>
   </main>;
+}
+function HowToPlay() {
+  const location = useLocation();
+  const from = location.state?.from;
+  const backTo = typeof from === 'string' && (/^\/(game|display)\/[^/]+$/.test(from) || from === '/play') ? from : '/';
+  return <Frame title="How to play" backTo={backTo} className="how-to-play"><HowToPlayCopy /></Frame>;
+}
+function HowToPlayCopy() {
+  const [example, setExample] = useState(0);
+  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    if (paused) return;
+    const timer = window.setInterval(() => setExample(value => (value + 1) % 2), 7500);
+    return () => window.clearInterval(timer);
+  }, [paused]);
+  const examples = [
+    { label: 'Your votes', rule: 'Alex can only whisper until the next song.', extra: 'Forget? Take a sip.', explanation: 'Alex voted for this song, so Alex gets an extra challenge.' },
+    { label: 'Song rule', rule: 'Drink if you own airpods', extra: '', explanation: 'This song rule applies to everyone, whether they voted for the song or not.' },
+  ];
+  const active = examples[example];
+  return <>
+    <p className="how-intro">A drinking game for you and your mates during triple j's Hottest 100.</p>
+    <figure className="how-demo">
+      <div className="how-demo-screen" role="img" aria-label={`Example game: party code winter. ${active.label}: ${active.rule} ${active.extra} Headphones On by Addison Rae is playing. Alex, Sam and Jess are in the party.`}>
+        <div className="how-demo-header" aria-hidden="true"><div><span>Game code</span><strong>winter</strong></div><div className="how-demo-controls"><PlayIcon /><Settings /></div></div>
+        <div className="how-demo-stage" aria-hidden="true"><div className="how-demo-rule" key={example}><span className="eyebrow">{active.label}</span><p>{active.rule}</p><span className="how-demo-extra">{active.extra || '\u00a0'}</span></div></div>
+        <div className="how-demo-footer" aria-hidden="true"><strong>Headphones On</strong><span>Addison Rae</span><div>Alex <b>1/10</b><span>Sam <b>0/10</b></span>Jess <b>0/10</b></div></div>
+      </div>
+      <figcaption><p className="how-demo-caption">{active.explanation}</p><div className="how-demo-switcher" role="group" aria-label="Example rules">
+        {examples.map((item, index) => <button key={item.label} className="secondary" aria-pressed={example === index} onClick={() => { setExample(index); setPaused(true); }}>{item.label}</button>)}
+        <button className="secondary how-demo-pause" aria-label={paused ? 'Play example rotation' : 'Pause example rotation'} onClick={() => setPaused(value => !value)}>{paused ? <PlayIcon aria-hidden="true" /> : <Pause aria-hidden="true" />}</button>
+      </div></figcaption>
+    </figure>
+    <ol className="how-steps">
+      <li><span className="how-icon"><Headphones aria-hidden="true" /></span><div><h2>Listen together</h2><p>Get your mates together, put the game on the TV and get listening in.</p></div></li>
+      <li><span className="how-icon"><BookOpen aria-hidden="true" /></span><div><h2>Follow the rules</h2><p>As each song plays, a rule or challenge appears for the group.</p></div></li>
+      <li><span className="how-icon"><Sparkles aria-hidden="true" /></span><div><h2>Your pick, your challenge</h2><p>If you voted for the song, you get an extra challenge.</p></div></li>
+    </ol>
+    <p className="how-footnote">Didn't vote? *cough* bitch I guess you can still play along.</p>
+  </>;
 }
 function SignIn() {
   const { local, user, transfer } = useApp(); const [query] = useSearchParams(); const navigate = useNavigate();
@@ -224,12 +280,12 @@ function GameRadioSync({ game, onSaved }: { game: Game; onSaved: () => void }) {
     try {
       await api(`/games/${game.game_code}`, { delay }, 'PATCH');
       savedDelay.current = delay; setStatus('Saved for everyone.'); onSaved();
-    } catch (e) { setStatus(''); setError(`Radio sync was not saved. ${errorText(e)}`); }
+    } catch (e) { setStatus(''); setError(`Rules delay was not saved. ${errorText(e)}`); }
     finally { saving.current = false; setBusy(false); }
   }
   return <div className="radio-sync">
-    <label>Radio sync delay: {delay} seconds<input disabled={busy} type="range" min="0" max="120" value={delay} onChange={e => { setDelay(Number(e.target.value)); setStatus(''); }} onPointerUp={() => void save()} onKeyUp={e => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) void save(); }} onBlur={() => void save()} /></label>
-    <p className="muted">Increase this if the game is ahead of your radio; decrease it if the game is behind. Applies to everyone in this game.</p>
+    <label>Rules delay: {delay} seconds<input disabled={busy} type="range" min="0" max="120" value={delay} onChange={e => { setDelay(Number(e.target.value)); setStatus(''); }} onPointerUp={() => void save()} onKeyUp={e => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) void save(); }} onBlur={() => void save()} /></label>
+    <p className="muted">Delays the rules, not the radio audio. Increase it if rules appear before you hear the song; decrease it if they appear too late. Applies to everyone in this game.</p>
     {status && <p role="status">{status}</p>}<Notice text={error} />
     {error && <button className="secondary" disabled={busy} onClick={() => void save()}>Retry saving</button>}
   </div>;
@@ -244,12 +300,12 @@ function DisplaySettings({ open, onClose, children }: { open: boolean; onClose: 
   useEffect(() => {
     if (open) dialog.current?.showModal(); else dialog.current?.close();
   }, [open]);
-  return <dialog ref={dialog} className="display-settings" aria-labelledby="display-settings-title" onCancel={e => { e.preventDefault(); close(); }} onClick={e => {
+  return <dialog ref={dialog} className="display-settings" aria-label="Display settings" onCancel={e => { e.preventDefault(); close(); }} onClick={e => {
     if (e.target !== e.currentTarget) return;
     const box = e.currentTarget.getBoundingClientRect();
     if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) close();
   }}>
-    <div className="display-settings-heading"><h2 id="display-settings-title">Display settings</h2><button className="icon-button" aria-label="Close display settings" onClick={close}><X aria-hidden="true" /></button></div>
+    <div className="display-settings-heading"><button className="icon-button" aria-label="Close display settings" onClick={close}><X aria-hidden="true" /></button></div>
     {children}
   </dialog>;
 }
@@ -281,23 +337,27 @@ function RuleDisplay({ game, history, connected, error, controls = true, refresh
       <div className="invite-text"><span className="eyebrow">Join the party</span><strong>{game.game_code}</strong></div>
     </> : <span>Hottest 100 The Game</span>}</div>
       <div className="display-buttons"><RadioButton compact />
+        <button className="icon-button" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title={fullscreen ? 'Exit full screen' : 'Full screen'} onClick={() => {
+          const action = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+          void action?.catch(() => {});
+        }}>{fullscreen ? <Minimize aria-hidden="true" /> : <Expand aria-hidden="true" />}</button>
         <button className="icon-button" aria-label="Display settings" onClick={() => setSettings(v => !v)}><Settings aria-hidden="true" /></button></div>
     </header>
     {(!connected || error) && <div className="connection" role="status">Reconnecting to the game. Showing the last received update.{error && <span> {error}</span>}</div>}
     <RadioError />
     <DisplaySettings open={settings} onClose={() => setSettings(false)}>
-      <button className="secondary" onClick={() => {
-        const action = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
-        void action?.catch(() => {});
-      }}>{fullscreen ? <Minimize aria-hidden="true" /> : <Expand aria-hidden="true" />}{fullscreen ? 'Exit full screen' : 'Full screen'}</button>
-      {game ? <><button className="secondary" onClick={() => {
+      {game && controls && <Link className="button secondary" to={`/settings/${game.game_code}`}><Users aria-hidden="true" />{game.owner === user?.id ? 'Manage party' : 'Players & votes'}</Link>}
+      {game && <button className="secondary" onClick={() => {
         const visible = !showGameCode;
         setShowGameCode(visible);
         try { localStorage.setItem('hide-game-code', String(!visible)); } catch { /* Keep the toggle usable if storage is unavailable. */ }
-      }}>{showGameCode ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}{showGameCode ? 'Hide game code' : 'Show game code'}</button>{controls && <Link className="button secondary" to={`/settings/${game.game_code}`}><Users aria-hidden="true" />{game.owner === user?.id ? 'Manage party' : 'Players & votes'}</Link>}</> : <label>Radio sync delay: {localDelay} seconds<input type="range" min="0" max="120" value={localDelay} onChange={e => { setLocalDelay(Number(e.target.value)); localStorage.setItem('standalone-delay', e.target.value); }} /></label>}
-      {!game && <p className="muted">How long the game waits before showing each song and rule. Increase this if the game is ahead of your radio; decrease it if the game is behind.</p>}
-      {game && controls && game.owner === user?.id && <GameRadioSync game={game} onSaved={refreshGame} />}
+      }}>{showGameCode ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}{showGameCode ? 'Hide game code' : 'Show game code'}</button>}
+      <Link className="button secondary" to="/how-to-play" state={{ from: game ? `/${controls ? 'game' : 'display'}/${game.game_code}` : '/play' }}><BookOpen aria-hidden="true" />How to play</Link>
       <Link className="button secondary" to="/"><LogOut aria-hidden="true" />Exit to home</Link>
+      {game && controls && game.owner === user?.id && <GameRadioSync game={game} onSaved={refreshGame} />}
+      {!game && <div className="radio-sync"><label>Rules delay: {localDelay} seconds<input type="range" min="0" max="120" value={localDelay} onChange={e => { setLocalDelay(Number(e.target.value)); localStorage.setItem('standalone-delay', e.target.value); }} /></label>
+        <p className="muted">Delays the rules, not the radio audio. Increase it if rules appear before you hear the song; decrease it if they appear too late. Only affects this browser.</p>
+      </div>}
     </DisplaySettings>
     <section className="rule-stage" aria-live="polite">
       {phase === 'live' && active ? <><p className="rule-label">{active.label}</p><FitRule text={active.text} /></> : phase === 'live' ? <><p className="rule-label">Ready when the music is</p><FitRule text={history.length ? 'Syncing with your radio…' : 'Waiting for the next countdown song…'} /></> : event ? <EventMessage event={event} /> : <p>Loading event…</p>}
@@ -342,9 +402,33 @@ function PairScreen() {
       }).catch(e => { if (!stopped) setError(errorText(e)); }).finally(() => { busy = false; });
     }, 2500); return () => { stopped = true; clearInterval(timer); };
   }, [pair, navigate]);
-  return <Frame title="Connect this screen"><p>On your phone, open your game’s host controls and enter this code. This screen gets display access only.</p>
-    {pair && <><strong className="pair-code">{pair.code}</strong><QR value={appUrl(`/login?next=${encodeURIComponent('/new?pair=' + pair.code)}`)} label="Open host controls on your phone" /><p className="fine">Code expires in ten minutes.</p></>}
+  return <Frame title="Connect this screen"><p>Scan with a phone that's joined your party, or enter this code under Connect a TV on your party page. Anyone in the party can connect this screen. It gets display access only.</p>
+    {pair && <><strong className="pair-code">{pair.code}</strong><QR value={appUrl(`/connect?pair=${encodeURIComponent(pair.code)}`)} label="Connect this TV from your phone" /><p className="fine">Code expires in ten minutes.</p></>}
     {!online && <p>Waiting for the game server…</p>}<Notice text={error} /><button className="secondary" onClick={() => location.reload()}>Get a new code</button>
+  </Frame>;
+}
+function ConnectTV() {
+  const { user, ready } = useApp(); const [query] = useSearchParams(); const navigate = useNavigate();
+  const [code, setCode] = useState(''), [pairCode, setPairCode] = useState(query.get('pair') || '');
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const games = usePoll<GameSummary[]>(user ? `my-games:${user.id}` : '', signal => api('/my-games', undefined, 'GET', signal), 15000);
+  return <Frame title="Connect a TV">
+    {!ready ? <p>Loading your party.</p> : !user ? <><p>Join your party on this phone, then scan the TV code again.</p><Link className="button" to="/">Find your party</Link></> : <>
+      <p>Choose a party you've joined. The TV will show its rules and players, with no editing access.</p>
+      <form onSubmit={e => {
+        e.preventDefault(); if (busy) return; setBusy(true); setError('');
+        void api(`/games/${encodeURIComponent(code.trim().toLowerCase())}/pair`, { code: pairCode.trim().toUpperCase() })
+          .then(() => navigate(`/game/${encodeURIComponent(code.trim().toLowerCase())}`))
+          .catch(e => setError(errorText(e))).finally(() => setBusy(false));
+      }}>
+        <label>Game code<input disabled={busy} list="tv-party-games" placeholder="Enter your party's code" value={code} onChange={e => setCode(e.target.value)} autoCapitalize="none" autoCorrect="off" required maxLength={30} /></label>
+        <datalist id="tv-party-games">{games.data?.map(game => <option key={game.id} value={game.game_code} />)}</datalist>
+        <label>TV pairing code<input disabled={busy} value={pairCode} onChange={e => setPairCode(e.target.value.toUpperCase())} required maxLength={6} /></label>
+        <button disabled={busy}>{busy ? 'Connecting...' : 'Connect TV'}</button>
+      </form>
+      {!user.guest && <Link className="subtle" to={`/new?pair=${encodeURIComponent(pairCode)}`}>Host a new party instead</Link>}
+      <Notice text={error || games.error} />
+    </>}
   </Frame>;
 }
 function Control() {
@@ -361,6 +445,10 @@ function Control() {
   const joinURL = appUrl(`/join/${code}`);
   const players = [...room.data.players].sort((a, b) => Number(b.id === user?.id) - Number(a.id === user?.id));
   return <Frame title={host ? 'Manage party' : 'Players & votes'} backTo={`/game/${code}`}>
+    {user?.guest && <section className="account-save">
+      <h2>Keep your games</h2><p>Sign in to get back to this party and your votes on another device. Playing as a guest only remembers you in this browser.</p>
+      <Link className="button secondary" to={`/login?next=${encodeURIComponent('/settings/' + code)}`}>Sign in to save your place<ArrowRight aria-hidden="true" /></Link>
+    </section>}
     <section className="party-players">
       <h2>{host ? 'Players & votes' : 'Players'}</h2>
       {players.map(p => <div className="player-row" key={p.id}>
@@ -376,7 +464,6 @@ function Control() {
       }}><input aria-label="New player name" placeholder="Add a player without a phone" required maxLength={60} value={name} onChange={e => setName(e.target.value)} /><button disabled={busy}>Add player</button></form>}
       <Link className="button secondary" to={`/players/${code}`}>View everyone's votes</Link>
     </section>
-    {host && <>
       <section className="party-invite"><h2>Invite your mates</h2>
         <div className="party-invite-content"><QR value={joinURL} caption={false} /><div><span className="eyebrow">Game code</span><strong className="party-code">{code}</strong><Copy text={joinURL} label="Copy invite link" /></div></div>
       </section>
@@ -384,20 +471,15 @@ function Control() {
         <p>Open <strong>{appUrl('/pair').replace(/^https?:\/\//, '')}</strong> on the TV or laptop, then enter its code here.</p>
         <form className="inline" onSubmit={e => { e.preventDefault(); void action(`/games/${code}/pair`, { code: pairCode }); }}><input aria-label="TV pairing code" placeholder="TV code" value={pairCode} onChange={e => setPairCode(e.target.value.toUpperCase())} maxLength={6} required /><button disabled={busy}>Connect</button></form>
       </details></section>
-    </>}
-    {user?.guest && <section className="account-save">
-      <h2>Keep your games</h2><p>Sign in to get back to this party and your votes on another device. Playing as a guest only remembers you in this browser.</p>
-      <Link className="button secondary" to={`/login?next=${encodeURIComponent('/settings/' + code)}`}>Sign in to save your place<ArrowRight aria-hidden="true" /></Link>
-    </section>}
     {status && <p role="status">{status}</p>}<Notice text={error || room.error} />
-    <section className="party-exit">
-      <Link className="subtle" to={`/feedback?game=${code}`}>Report a problem / Suggest something</Link>
-      <Link className="button secondary" to="/"><LogOut aria-hidden="true" />Exit to home</Link>
-      <button className="subtle" disabled={busy} onClick={() => {
+    <section className="party-exit"><div className="party-actions">
+      <Link className="subtle" to={`/feedback?game=${code}`}>Report a problem</Link>
+      <Link className="subtle" to="/">Exit to home</Link>
+      <button className="subtle" aria-label={host ? 'Close game for everyone' : 'Leave game'} disabled={busy} onClick={() => {
         if (host && !confirm('Close this game for everyone? This cannot be undone.')) return;
         void api(`/games/${code}${host ? '' : '/leave'}`, host ? undefined : {}, host ? 'DELETE' : 'POST').then(() => navigate('/')).catch(e => setError(errorText(e)));
-      }}>{host ? 'Close game for everyone' : 'Leave game'}</button>
-    </section>
+      }}>{host ? 'Close game' : 'Leave game'}</button>
+    </div></section>
   </Frame>;
 }
 function Players() {
@@ -499,9 +581,9 @@ function AppContent() {
   return <Context.Provider value={{ ...eventState, ...identity, transfer, radio, catalogue: catalogue.data || [], catalogueError: catalogue.error }}><div className="game-app">
     <audio ref={radio.audioRef} aria-label="triple j live radio" />
     <TransferRecovery />
-    <Routes><Route path="/" element={<Home />} /><Route path="/login" element={<SignIn />} /><Route path="/new" element={<NewGame />} />
+    <Routes><Route path="/" element={<Home />} /><Route path="/how-to-play" element={<HowToPlay />} /><Route path="/login" element={<SignIn />} /><Route path="/new" element={<NewGame />} />
       <Route path="/join/:code" element={<Join />} /><Route path="/name/:code" element={<Join />} /><Route path="/play" element={<GamePage standalone />} />
-      <Route path="/game/:code" element={<GamePage />} /><Route path="/display/:code" element={<GamePage display />} /><Route path="/pair" element={<PairScreen />} />
+      <Route path="/game/:code" element={<GamePage />} /><Route path="/display/:code" element={<GamePage display />} /><Route path="/pair" element={<PairScreen />} /><Route path="/connect" element={<ConnectTV />} />
       <Route path="/control/:code" element={<Control />} /><Route path="/settings/:code" element={<Control />} /><Route path="/manage/:code" element={<Control />} />
       <Route path="/votes/:code" element={<Votes />} /><Route path="/players/:code" element={<Players />} /><Route path="/feedback" element={<Feedback />} /><Route path="/simulator" element={<Simulator />} />
       <Route path="*" element={<Navigate to="/" replace />} /></Routes>
@@ -531,6 +613,7 @@ function PublicHoldingPage() {
       </div>
       <p><time dateTime={startsAt}>23 January 2027 · Midday AEST</time></p>
     </div>
+    <a className="subtle" href="/how-to-play">How to play</a>
     <p className="fine">Unofficial. Not affiliated with triple j.</p>
   </main></div>;
 }
@@ -540,6 +623,9 @@ function AppEntry() {
   return destination ? <Navigate to={destination} replace /> : <AppContent />;
 }
 export default function GameApp() {
+  if (APP_BASE_PATH === '/_' && window.location.pathname === '/how-to-play') return <div className="game-app"><main className="panel how-to-play">
+    <a className="back" href="/"><ArrowLeft aria-hidden="true" />Home</a><h1>How to play</h1><HowToPlayCopy />
+  </main></div>;
   if (!isAppPath(window.location.pathname, APP_BASE_PATH)) return <PublicHoldingPage />;
   return <BrowserRouter basename={APP_BASE_PATH}><AppEntry /></BrowserRouter>;
 }

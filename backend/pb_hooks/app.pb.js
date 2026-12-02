@@ -156,7 +156,8 @@ routerAdd("POST", "/api/hottest/pair/status", (e) => {
   $app.delete(p); return e.json(200, result);
 }, $apis.bodyLimit(4096));
 routerAdd("POST", "/api/hottest/games/{code}/pair", (e) => {
-  const g = require(`${__hooks}/lib/game.js`); const game = g.game(e.request.pathValue("code")); g.owner(game, e.auth);
+  const g = require(`${__hooks}/lib/game.js`); const game = g.game(e.request.pathValue("code"));
+  if (!g.member(game, e.auth)) throw new ForbiddenError("Join this game before connecting a TV.");
   const p = $app.findFirstRecordByFilter("pairings", "code = {:c} && expires_at > {:now} && game = ''",
     { c: String(g.body(e).code).trim().toUpperCase(), now: new Date().toISOString().replace("T", " ") });
   p.set("game", game.id); $app.save(p); return e.json(200, { success: true });

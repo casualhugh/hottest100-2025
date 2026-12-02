@@ -9,7 +9,7 @@ The frontend can be built in one of two modes using `VITE_APP_BASE_PATH`.
 
 Production builds default to preview when no setting is supplied, to avoid an accidental public launch. An explicit environment value takes precedence, including one in `.env.local` on your own computer. Set `/` explicitly when ready to launch.
 
-This is a soft launch, not access control. Anyone who knows the preview URL can use it. The holding page does not link to the preview app, and preview builds include a `noindex, nofollow` robots meta tag. The app's source/static assets remain publicly served. Use hosting-level password/access protection if the preview must genuinely be private; do not put a supposed secret password in frontend code or a `VITE_` variable.
+This is a soft launch, not access control. Anyone who knows the preview URL can use it. The holding page links only to the public `/how-to-play` explanation, which works without the backend and returns to the public countdown. It does not link into the preview app. Preview builds include a `noindex, nofollow` robots meta tag. The app's source/static assets remain publicly served. Use hosting-level password/access protection if the preview must genuinely be private; do not put a supposed secret password in frontend code or a `VITE_` variable.
 
 ## Deploy the preview
 
