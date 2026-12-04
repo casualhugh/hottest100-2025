@@ -21,6 +21,7 @@ Use these values:
 | KeyName | `hottest100-admin` (already created in Sydney) |
 | HomeIp | Your home public IPv4 address (without `/32`) |
 | InstanceType | `t4g.nano` |
+| SmtpPort | `465` for implicit TLS, or `587` if using STARTTLS; match PocketBase |
 | Ami | Keep the Amazon Linux ARM64 default |
 
 Keep the remaining stack options at their defaults, review the resources, and
@@ -93,6 +94,49 @@ Import the catalogue using `utils/import-catalogue.mjs` as described in the root
 README, configure OAuth, verify event dates/rules, and enable the real feed when
 ready. `HOTTEST_LOCAL` is never enabled by this deployment.
 
+## Email-code sign-in
+
+Deploy the updated backend first, then rebuild/redeploy the frontend. The additive
+email-login migration enables OTP for `users`, with eight-digit single-use codes
+lasting ten minutes. Existing Google credentials, accounts and votes are retained.
+
+In PocketBase **Settings > Mail settings**, enable SMTP with:
+
+| Field | Brevo setting |
+| --- | --- |
+| Host | `smtp-relay.brevo.com` |
+| Port | `465` |
+| TLS/SSL | Enabled (implicit TLS for port 465) |
+| Username | The SMTP login shown in Brevo |
+| Password | A Brevo SMTP key, not an API key |
+| Sender address | Your Brevo-verified address, e.g. `login@hottest100game.com` |
+| Sender name | `Hottest 100 The Game` |
+
+Sender name/address may be under PocketBase's application settings depending on
+the dashboard section. Send a test email before testing actual sign-in. Your EC2
+security group needs outbound TCP 465; keep its inbound rules unchanged.
+If you already use port 587/STARTTLS, keep that configuration and allow outbound
+587 instead; PocketBase's implicit TLS switch is for port 465.
+
+In **Collections > users > Options**, OTP should be enabled by migration; leave
+MFA disabled so Google and email codes are independent alternatives. Keep the
+existing users create rule `@request.context = "oauth2"`: never make it public.
+The server's OTP request hook provisions missing accounts without issuing a token
+or trusting client-supplied account fields. It reuses existing email/Google accounts.
+If SMTP is disabled, it refuses requests without creating pending accounts.
+
+Requests are limited per IP and email address. The frontend waits sixty seconds
+between resends, accepts one-time-code autofill, and reminds users to check junk
+or spam after requesting a code. Treat requests as attempts: SMTP acceptance does
+not guarantee inbox delivery, and provider quota/anti-spam rules still apply.
+Brevo's free quota is shared by sign-in codes, resends, tests and other app email.
+Keep Google available as an alternative. No email service credentials go into git
+or frontend environment variables.
+
+New email accounts start with the display name `Player`; users can change it from
+their party settings. Guest memberships/votes use the same recovery/transfer flow
+as Google sign-in. Test this from a real mobile browser before launch.
+
 ## Later code deployments
 
 Run the same PowerShell command. The database and settings encryption key are
@@ -139,8 +183,13 @@ update may overwrite that manual change.
 - Rate limits are enabled by the existing migrations. Superuser API access is
   IP-restricted; enable superuser MFA after setting up a working SMTP provider.
 - Outbound TCP 80/443 is allowed for updates, OAuth, certificates and the feed.
-  VPC-provided DNS/time services are reachable. If using SMTP, explicitly add
-  outbound TCP 587/465 for your provider; no email egress is configured by default.
+  VPC-provided DNS/time services are reachable. The template also permits the
+  selected `SmtpPort` outbound (465 by default). No inbound SMTP is permitted.
+  For a server created from the earlier template, open EC2 > instance > Security >
+  security group > Outbound rules > Edit outbound rules, and add Custom TCP on
+  the port used by PocketBase, destination `0.0.0.0/0`. This works immediately
+  without rebooting. Keep the existing outbound HTTP/HTTPS rules. The next time
+  you update the CloudFormation template, set `SmtpPort` to match this manual rule.
 - Journals are bounded to 100 MiB on disk and seven days. Daily security updates
   run around 03:00/04:00 Melbourne time depending on daylight saving. They do not
   automatically reboot or guarantee that every running process uses patched code;

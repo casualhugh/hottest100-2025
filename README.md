@@ -61,7 +61,7 @@ npm run test:e2e
 
 API checks require the local backend and seeded catalogue. Browser checks require both local servers; Playwright uses installed Microsoft Edge. They cover guest joining, partial vote saves, phone rule sizing, read-only TV pairing and synthetic image OCR. API checks exercise permissions, pairing, vote limits, deduplication, feedback and guest transfer. Integration tests modify rehearsal data; use the simulator reset afterwards.
 
-The OAuth regression check starts an isolated temporary PocketBase database and a local mock provider, using `backend/pocketbase.exe` on Windows (`backend/pocketbase` elsewhere, or `PB_TEST_BINARY`). It reproduces first-sign-in failure with a locked users creation rule and verifies OAuth signup/returning sign-in, hosting, and blocked direct/forged-context signup. It needs no live provider credentials and does not use the rehearsal database. The users creation rule must be `@request.context = "oauth2"`; locking it also prevents first-time OAuth accounts. The additive migration sets this without changing provider credentials.
+The passwordless-auth regression check (`npm run test:oauth`) starts an isolated temporary PocketBase database and a local mock provider, using `backend/pocketbase.exe` on Windows (`backend/pocketbase` elsewhere, or `PB_TEST_BINARY`). It covers OAuth signup/returning sign-in, email-code signup and account reuse, wrong/replayed codes, hosting and blocked direct/forged-context signup. Email is captured only by a temporary test hook; no messages are sent to real recipients. It needs no live provider credentials and does not use the rehearsal database. The users creation rule must remain `@request.context = "oauth2"`; the email-code request hook provisions missing users without opening raw signup. Provider credentials are preserved by migrations.
 
 Dev and build commands prepare same-origin OCR workers, WASM and English assets from installed dependencies. Images are processed in a browser worker. Synthetic OCR checks do not establish recognition quality on real Triple j screenshots or mobile performance.
 
@@ -92,7 +92,7 @@ For the automated Amazon Linux EC2 setup, follow [deployment/README.md](deployme
 
 In the PocketBase dashboard:
 
-- Configure Google OAuth credentials and callback URLs. Password registration is not part of the user flow. Validate Google sign-in and guest-to-account transfer in the target environment. Other players can join and add votes as guests.
+- Configure Google OAuth credentials/callback URLs and SMTP for email-code sign-in. The email-login migration enables eight-digit single-use codes lasting ten minutes. Missing accounts are created by the OTP request hook, and verified only after the correct code is supplied. Keep users MFA disabled if Google and email codes should be alternative sign-in methods. See [deployment/README.md](deployment/README.md#email-code-sign-in) for Brevo settings. Password registration is not part of the user flow. Validate both sign-in methods and guest-to-account transfer in the target environment. Other players can join and add votes as guests.
 - Review the active `events` record: year, session, timestamps, enabled state, phase, delay and finish message. Seed dates are provisional configuration, not a verified broadcast schedule.
 - Import the matching year's catalogue, finish song rules and rehearse permissions before publishing.
 - Keep `HOTTEST_LOCAL` unset. Enable `feed_enabled` when ready for real ABC metadata.

@@ -32,7 +32,7 @@ function PrivacyPolicy() {
     <p>Hottest 100 The Game at hottest100game.com is an independent fan project operated by Hugh in Australia. This policy explains how the game handles your information. For privacy questions, contact <Contact />.</p>
     <section><h2>Information we handle</h2>
       <ul>
-        <li><strong>Sign-in details:</strong> when you sign in with Google, we receive a provider account identifier, email address and the basic profile details the provider supplies, such as your name. We use these to create or recognise your game account. We do not receive your Google password.</li>
+        <li><strong>Sign-in details:</strong> email-code sign-in uses the email address you provide and a temporary one-time code to create or recognise your game account. When you sign in with Google, we receive a provider account identifier, email address and basic profile details such as your name. We do not receive your Google password.</li>
         <li><strong>Game information:</strong> your display name, guest or signed-in account identifier, games you host or join, selected songs, game settings and TV pairing information.</li>
         <li><strong>Feedback:</strong> messages and categories you submit through the report-a-problem form, linked to your game account and app version.</li>
         <li><strong>Technical information:</strong> hosting and API services may process IP addresses, request times, browser/device information and error or security logs.</li>
@@ -50,12 +50,14 @@ function PrivacyPolicy() {
       <p>Your display name and saved songs are visible to other players in the same game and on connected game displays. The host can edit players' votes. Treat invite links and game codes as information you share with people you want in the game.</p>
       <p>Account email addresses are not included in the game's player list. The site operator can access stored account/game information and feedback for administration and support.</p>
       <p>AWS hosts the website and backend; the backend is configured in Sydney, Australia. Hosting delivery, sign-in providers and other external services may process technical information outside Australia under their own policies. Google handles its own sign-in process. The site loads fonts from Google Fonts, and radio playback connects to the external triple j stream and its delivery provider. These services can receive your IP address and request information when your browser connects to them.</p>
+      <p>Brevo delivers sign-in code emails. It receives the recipient email address, email content and delivery information to provide that service, and may process this information outside Australia. Codes are for signing in, not marketing subscriptions.</p>
     </section>
     <section><h2>Browser storage</h2>
       <p>The game uses browser storage for your sign-in token, account details, unsaved vote drafts and temporary guest-account recovery information. Clearing site data or using a different browser can remove local drafts and access to an unlinked guest account. Signing out does not itself delete your server account or saved votes.</p>
     </section>
     <section><h2>Retention and security</h2>
       <p>Account and game records are kept for operating the annual game and may be removed when the server is reset or retired. There is no automatic per-account deletion schedule, and long-term storage or recovery is not guaranteed. Feedback or support correspondence may be kept separately where needed to resolve issues.</p>
+      <p>Sign-in codes expire after 10 minutes and are single-use. We keep a hash of the email address and a recent request timestamp to limit repeated code requests; stale request-limit records are periodically removed.</p>
       <p>We use measures such as HTTPS, restricted administrative access and encrypted server storage. These reduce risk but cannot guarantee that information will never be lost or accessed without permission.</p>
     </section>
     <section><h2>Access, correction, deletion and complaints</h2>

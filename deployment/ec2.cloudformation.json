@@ -21,6 +21,15 @@
         "t4g.small"
       ]
     },
+    "SmtpPort": {
+      "Type": "Number",
+      "Default": 465,
+      "AllowedValues": [
+        465,
+        587
+      ],
+      "Description": "Outbound SMTP port; must match PocketBase email settings (465 for implicit TLS, 587 for STARTTLS)"
+    },
     "Ami": {
       "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
       "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64",
@@ -186,6 +195,17 @@
             "ToPort": 443,
             "CidrIp": "0.0.0.0/0",
             "Description": "Updates, OAuth, ABC metadata and ACME"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": {
+              "Ref": "SmtpPort"
+            },
+            "ToPort": {
+              "Ref": "SmtpPort"
+            },
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Transactional SMTP email relay"
           }
         ]
       }

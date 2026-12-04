@@ -10,6 +10,7 @@ const template = {
     KeyName: { Type: 'AWS::EC2::KeyPair::KeyName', Default: 'hottest100-admin', Description: 'Existing SSH key pair in this region' },
     HomeIp: { Type: 'String', Description: 'One public IPv4 address permitted to SSH (without /32)', AllowedPattern: '^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$' },
     InstanceType: { Type: 'String', Default: 't4g.nano', AllowedValues: ['t4g.nano', 't4g.micro', 't4g.small'] },
+    SmtpPort: { Type: 'Number', Default: 465, AllowedValues: [465, 587], Description: 'Outbound SMTP port; must match PocketBase email settings (465 for implicit TLS, 587 for STARTTLS)' },
     Ami: { Type: 'AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>', Default: '/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64', Description: 'Official Amazon Linux 2023 ARM64 AMI' }
   },
   Resources: {
@@ -29,7 +30,8 @@ const template = {
       ],
       SecurityGroupEgress: [
         { IpProtocol: 'tcp', FromPort: 80, ToPort: 80, CidrIp: '0.0.0.0/0', Description: 'OS package repositories' },
-        { IpProtocol: 'tcp', FromPort: 443, ToPort: 443, CidrIp: '0.0.0.0/0', Description: 'Updates, OAuth, ABC metadata and ACME' }
+        { IpProtocol: 'tcp', FromPort: 443, ToPort: 443, CidrIp: '0.0.0.0/0', Description: 'Updates, OAuth, ABC metadata and ACME' },
+        { IpProtocol: 'tcp', FromPort: ref('SmtpPort'), ToPort: ref('SmtpPort'), CidrIp: '0.0.0.0/0', Description: 'Transactional SMTP email relay' }
       ]
     } },
     Instance: { Type: 'AWS::EC2::Instance', DependsOn: ['InternetRoute', 'SubnetRoutes'], Properties: {

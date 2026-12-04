@@ -180,10 +180,42 @@ function SignIn() {
   const { local, user, transfer } = useApp(); const [query] = useSearchParams(); const navigate = useNavigate();
   const [providers, setProviders] = useState<string[]>([]), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [providersReady, setProvidersReady] = useState(false);
+  const [otpEnabled, setOtpEnabled] = useState(false), [email, setEmail] = useState(''), [code, setCode] = useState('');
+  const [otp, setOtp] = useState<{ id: string; email: string; sentAt: number }>();
+  const [emailStatus, setEmailStatus] = useState('');
+  const now = useClock();
+  const resendSeconds = otp ? Math.max(0, Math.ceil((otp.sentAt + 60000 - now) / 1000)) : 0;
   const requested = query.get('next') || '/'; const next = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/';
   const hosting = next.startsWith('/new');
   const returnToParty = next.startsWith('/settings/') || next.startsWith('/game/');
-  useEffect(() => { void pb.collection('users').listAuthMethods().then(m => setProviders(m.oauth2?.providers.map(p => p.name).filter(name => name === 'google') || [])).catch(e => setError(errorText(e))).finally(() => setProvidersReady(true)); }, []);
+  useEffect(() => { void pb.collection('users').listAuthMethods().then(m => {
+    setProviders(m.oauth2?.providers.map(p => p.name).filter(name => name === 'google') || []);
+    setOtpEnabled(m.otp?.enabled === true);
+  }).catch(e => setError(errorText(e))).finally(() => setProvidersReady(true)); }, []);
+  async function sendCode() {
+    if (busy || resendSeconds > 0) return;
+    const address = email.trim();
+    if (!address) return;
+    setBusy(true); setError(''); setEmailStatus('');
+    try {
+      const result = await pb.collection('users').requestOTP(address);
+      setOtp({ id: result.otpId, email: address, sentAt: Date.now() }); setCode('');
+      setEmailStatus('Code requested. Check your inbox and your junk or spam folder.');
+    } catch (e) { setError(errorText(e)); }
+    finally { setBusy(false); }
+  }
+  async function verifyCode() {
+    if (busy || !otp || !/^\d{8}$/.test(code)) return;
+    setBusy(true); setError('');
+    try {
+      if (user?.guest) transfer.prepare(user);
+      const auth = await pb.collection('users').authWithOTP(otp.id, code);
+      await transfer.complete(auth.record.id); navigate(next);
+    } catch (e) {
+      setError(typeof e === 'object' && e !== null && 'status' in e && e.status === 400
+        ? 'That code is invalid or expired. Check the code or request a new one.' : errorText(e));
+    } finally { setBusy(false); }
+  }
   function login(provider: string) {
     setBusy(true); setError('');
     try { if (user?.guest) transfer.prepare(user); }
@@ -193,11 +225,29 @@ function SignIn() {
       await transfer.complete(auth.record.id); navigate(next);
     }).catch(e => setError(errorText(e))).finally(() => setBusy(false));
   }
-  return <Frame title={hosting ? 'Sign in to host' : 'Sign in'} backTo={returnToParty ? next : '/'} backLabel={returnToParty ? 'Back to party' : 'Home'}><p>{hosting ? 'Friends can join your game without signing in.' : 'Use Google to return to your games and votes, including on another device.'}</p>
+  return <Frame title={hosting ? 'Sign in to host' : 'Sign in'} backTo={returnToParty ? next : '/'} backLabel={returnToParty ? 'Back to party' : 'Home'}><p>{hosting ? 'Friends can join your game without signing in.' : 'Sign in to return to your games and votes, including on another device.'}</p>
     {user && !user.guest && !transfer.pending && <Link className="button" to={next}>{hosting ? 'Continue hosting' : 'Continue'}<ArrowRight aria-hidden="true" /></Link>}
-    <button disabled={busy || !providers.includes('google')} onClick={() => login('google')}>Continue with Google</button>
+    {otpEnabled && <section aria-label="Email sign-in">
+      {!otp ? <form onSubmit={e => { e.preventDefault(); void sendCode(); }}>
+        <label>Email address<input type="email" autoComplete="email" required maxLength={254} value={email} disabled={busy} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></label>
+        <button disabled={busy || !email.trim()}>{busy ? 'Requesting code...' : 'Email me a sign-in code'}</button>
+        <p className="fine">No password needed. New here? A code lets you create an account too.</p>
+      </form> : <>
+        <p>Check your email at <strong>{otp.email}</strong>.</p>
+        <p className="fine">Can't find it? Check your junk or spam folder. Codes expire after 10 minutes.</p>
+        <form onSubmit={e => { e.preventDefault(); void verifyCode(); }}>
+          <label>Sign-in code<input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} required autoFocus value={code} disabled={busy} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="8-digit code" /></label>
+          <button disabled={busy || code.length !== 8}>{busy ? 'Signing in...' : 'Sign in with code'}</button>
+        </form>
+        <button className="secondary" disabled={busy || resendSeconds > 0} onClick={() => void sendCode()}>{resendSeconds > 0 ? `Resend code in ${resendSeconds}s` : 'Resend code'}</button>
+        <button className="subtle" disabled={busy} onClick={() => { setOtp(undefined); setCode(''); setError(''); setEmailStatus(''); }}>Use a different email</button>
+      </>}
+      {emailStatus && <p role="status" className="fine">{emailStatus}</p>}
+    </section>}
+    {otpEnabled && providers.includes('google') && <p className="fine signin-divider">or</p>}
+    {(!providersReady || providers.includes('google') || !otpEnabled) && <button disabled={busy || !providers.includes('google')} onClick={() => login('google')}>Continue with Google</button>}
     {!providersReady && <p className="muted" role="status">Loading sign-in options...</p>}
-    {providersReady && !providers.length && !error && <p className="muted">Social sign-in hasn't been configured on this server yet.</p>}
+    {providersReady && !providers.length && !otpEnabled && !error && <p className="muted">Sign-in hasn't been configured on this server yet.</p>}
     {user?.guest && <p className="fine">Your guest memberships will move with you. If your signed-in account already has votes in a game, those votes are kept.</p>}
     {local && import.meta.env.DEV && <button className="secondary" disabled={busy} onClick={() => {
       setBusy(true); setError('');
