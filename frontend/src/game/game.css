@@ -110,6 +110,18 @@ section.import-panel, .panel > section { margin: 24px 0; border-top: 1px solid #
 .how-demo figcaption { text-align: center; font-size: .85rem; line-height: 1.5; margin: 12px auto 0; max-width: 420px; color: #ffffffe0; }
 .how-demo-caption { min-height: 3em; margin: 0; }.how-demo-switcher { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }.how-demo-switcher button { width: auto; min-height: 44px; padding: 8px 12px; margin: 0; font-size: .8rem; border-radius: 24px; }.how-demo-switcher button[aria-pressed=true] { background: #ffffff26; border-color: #ffffff80; }.how-demo-switcher .how-demo-pause { padding: 10px; }.how-demo-pause svg { width: 18px; height: 18px; }
 .how-footnote { text-align: center; font-size: .9rem; opacity: .85; margin-top: 20px; }
+.legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 24px; margin: 24px 0 12px; font-size: .8rem; }
+.legal-links a { color: inherit; text-decoration: underline; text-underline-offset: 3px; opacity: .85; }
+.legal-links a:hover, .legal-links a:focus-visible { opacity: 1; }
+.legal-page { max-width: 800px; line-height: 1.75; padding-bottom: 36px; }
+.legal-page h1 { font-size: clamp(1.8rem, 6vw, 2.7rem); line-height: 1.2; }
+.legal-page h2 { font-size: 1.15rem; line-height: 1.4; margin: 0 0 10px; }
+.legal-page section { margin-top: 30px; }
+.legal-page p, .legal-page li { overflow-wrap: anywhere; }
+.legal-page ul { list-style: disc; padding-left: 24px; }
+.legal-page li { margin: 12px 0; }
+.legal-page a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.legal-brand { margin-top: 28px; font-weight: 700; }
 @keyframes how-appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @media(max-width: 540px) { .how-steps { grid-template-columns: 1fr; gap: 10px; }.how-steps li { display: flex; align-items: flex-start; gap: 14px; padding: 16px; }.how-icon { flex-shrink: 0; margin: 0; }.how-intro { margin-bottom: 20px; } }
 @media(prefers-reduced-motion: reduce) { .how-steps li, .how-demo, .how-demo-rule { animation: none; } }

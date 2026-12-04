@@ -38,6 +38,7 @@ References: [Amplify Hosting rewrites](https://docs.aws.amazon.com/amplify/hosti
 - Copy invite link and the game QR both include `/_/` in preview mode.
 - The TV pairing QR and displayed `/pair` address also include the preview prefix. The phone's internal return route still works after sign-in.
 - PocketBase API URLs and provider callbacks remain on the backend; do not add the frontend prefix to `VITE_API_URL` or to PocketBase's own OAuth redirect route. Recheck provider origin/callback configuration on the real deployment.
+- `/privacy-policy` and `/terms-of-service` are public in both preview and launch builds, with links from the holding page, game home and sign-in page. They render without mounting the backend-connected game. Use these exact root URLs in Google Auth Platform branding, after deploying the frontend containing the pages. Review the policy against any future changes to hosting, data collection or retention; the contact address is maintained in `frontend/src/game/LegalPages.tsx`.
 - Preview and launch use the same backend unless you change `VITE_API_URL`. Hiding the frontend behind `/_/` does not isolate test data. Use a separate rehearsal backend when you need disposable data.
 
 ## Launch at the normal root

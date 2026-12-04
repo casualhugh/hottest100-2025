@@ -40,7 +40,7 @@ routerAdd("GET", "/api/hottest/my-games", (e) => {
 routerAdd("POST", "/api/hottest/games", (e) => {
   const g = require(`${__hooks}/lib/game.js`); const event = g.active();
   if (e.auth.getBool("guest")) throw new ForbiddenError("Sign in to host a joinable game.");
-  // New annual schema blocks user creation through the records API; only OAuth or the local-only route creates hosts.
+  // The users creation rule allows OAuth only; raw records API signup stays blocked.
   let game;
   $app.runInTransaction(app => {
     try { game = app.findFirstRecordByFilter("games", "owner = {:u} && event = {:e}", { u: e.auth.id, e: event.id }); } catch (_) {}

@@ -10,6 +10,7 @@ import type { EventConfig, Game, GameSummary, Identity, Match, Play, Song } from
 import { useLiveHlsAudio } from '../hooks/useLiveHlsAudio';
 import { APP_BASE_PATH, appUrl } from './deployment';
 import { isAppPath, launchedPreviewRedirect } from './routing';
+import LegalPage, { LegalLinks } from './LegalPages';
 import './game.css';
 
 const OcrImport = lazy(() => import('./OcrImport'));
@@ -132,6 +133,7 @@ function Home() {
         <SignOutButton compact />
       </div>
     </nav>
+    <LegalLinks />
     <p className="fine">Unofficial. Not affiliated with triple j.</p>
   </main>;
 }
@@ -155,7 +157,7 @@ function HowToPlayCopy() {
   ];
   const active = examples[example];
   return <>
-    <p className="how-intro">A drinking game for you and your mates during triple j's Hottest 100.</p>
+    <p className="how-intro">A drinking game for triple j's Hottest 100.</p>
     <figure className="how-demo">
       <div className="how-demo-screen" role="img" aria-label={`Example game: party code winter. ${active.label}: ${active.rule} ${active.extra} Headphones On by Addison Rae is playing. Alex, Sam and Jess are in the party.`}>
         <div className="how-demo-header" aria-hidden="true"><div><span>Game code</span><strong>winter</strong></div><div className="how-demo-controls"><PlayIcon /><Settings /></div></div>
@@ -206,6 +208,7 @@ function SignIn() {
       }).catch(e => setError(errorText(e))).finally(() => setBusy(false));
     }}>Use local rehearsal host</button>}
     <Notice text={error} />{hosting && <Link className="subtle" to="/play">Just play instead</Link>}
+    <LegalLinks />
   </Frame>;
 }
 function NewGame() {
@@ -613,7 +616,9 @@ function PublicHoldingPage() {
       </div>
       <p><time dateTime={startsAt}>23 January 2027 · Midday AEST</time></p>
     </div>
+    <p className="fine">An unofficial party game for triple j's Hottest 100. Join friends, add your songs and follow the countdown challenges together.</p>
     <a className="subtle" href="/how-to-play">How to play</a>
+    <LegalLinks />
     <p className="fine">Unofficial. Not affiliated with triple j.</p>
   </main></div>;
 }
@@ -623,6 +628,9 @@ function AppEntry() {
   return destination ? <Navigate to={destination} replace /> : <AppContent />;
 }
 export default function GameApp() {
+  const publicPath = window.location.pathname.replace(/\/+$/, '');
+  if (publicPath === '/privacy-policy') return <LegalPage document="privacy" />;
+  if (publicPath === '/terms-of-service') return <LegalPage document="terms" />;
   if (APP_BASE_PATH === '/_' && /^\/how-to-play\/?$/.test(window.location.pathname)) return <div className="game-app"><main className="panel how-to-play">
     <a className="back" href="/"><ArrowLeft aria-hidden="true" />Home</a><h1>How to play</h1><HowToPlayCopy />
   </main></div>;

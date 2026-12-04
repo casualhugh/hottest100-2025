@@ -55,10 +55,13 @@ npm test
 npm run lint
 npm run build
 npm run test:api
+npm run test:oauth
 npm run test:e2e
 ```
 
 API checks require the local backend and seeded catalogue. Browser checks require both local servers; Playwright uses installed Microsoft Edge. They cover guest joining, partial vote saves, phone rule sizing, read-only TV pairing and synthetic image OCR. API checks exercise permissions, pairing, vote limits, deduplication, feedback and guest transfer. Integration tests modify rehearsal data; use the simulator reset afterwards.
+
+The OAuth regression check starts an isolated temporary PocketBase database and a local mock provider, using `backend/pocketbase.exe` on Windows (`backend/pocketbase` elsewhere, or `PB_TEST_BINARY`). It reproduces first-sign-in failure with a locked users creation rule and verifies OAuth signup/returning sign-in, hosting, and blocked direct/forged-context signup. It needs no live provider credentials and does not use the rehearsal database. The users creation rule must be `@request.context = "oauth2"`; locking it also prevents first-time OAuth accounts. The additive migration sets this without changing provider credentials.
 
 Dev and build commands prepare same-origin OCR workers, WASM and English assets from installed dependencies. Images are processed in a browser worker. Synthetic OCR checks do not establish recognition quality on real Triple j screenshots or mobile performance.
 
@@ -85,7 +88,7 @@ For a preview at `/_/` with a public holding page at `/`, set `VITE_APP_BASE_PAT
 
 Use PocketBase **0.43.0** consistently; the Dockerfile pins it and includes hooks and migrations. Take and verify a database backup before schema changes. These migrations are for a fresh annual database; do not apply them to the previous event's live data. Schema rollback requires restoring a backup.
 
-For a native installation, copy `backend/pb_hooks` and `backend/pb_migrations` beside the binary, apply `pocketbase migrate up` to the intended data directory, then serve with explicit bind/TLS configuration. For Docker, persist `/pb/pb_data` and configure your reverse proxy/TLS. Configure a dedicated unprivileged service user and bounded journal/container logs; the historical `pocketbase.service` needs those changes before production use.
+For the automated Amazon Linux EC2 setup, follow [deployment/README.md](deployment/README.md): upload the CloudFormation template, configure DNS, then run the PowerShell deployment script. The native `backend/pocketbase.service` now uses a dedicated user, restricted systemd permissions and the journal. No backups are provisioned. For a manual native installation, copy the hooks/migrations beside the binary, migrate the intended data directory, and configure the service's `/opt/hottest100/current`, `/var/lib/pocketbase` and `/etc/pocketbase/pocketbase.env` paths. For Docker, persist `/pb/pb_data` and configure your reverse proxy/TLS and bounded logs.
 
 In the PocketBase dashboard:
 

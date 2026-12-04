@@ -15,6 +15,7 @@
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test ../tests/core.test.mjs ../tests/catalogue.test.mjs ../tests/codes.test.mjs ../tests/request.test.mjs ../tests/routing.test.mjs",
     "test:api": "node ../tests/api.test.mjs",
+    "test:oauth": "node --test ../tests/oauth-signup.test.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

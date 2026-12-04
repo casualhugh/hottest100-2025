@@ -1,0 +1,3 @@
+deployment/*.sh text eol=lf
+deployment/*.mjs text eol=lf
+backend/*.service text eol=lf
