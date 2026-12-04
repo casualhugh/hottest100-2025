@@ -32,7 +32,7 @@ function PrivacyPolicy() {
     <p>Hottest 100 The Game at hottest100game.com is an independent fan project operated by Hugh in Australia. This policy explains how the game handles your information. For privacy questions, contact <Contact />.</p>
     <section><h2>Information we handle</h2>
       <ul>
-        <li><strong>Sign-in details:</strong> when you use an enabled provider such as Google or Apple, we receive a provider account identifier, email address and the basic profile details the provider supplies, such as your name. We use these to create or recognise your game account. We do not receive your Google or Apple password.</li>
+        <li><strong>Sign-in details:</strong> when you sign in with Google, we receive a provider account identifier, email address and the basic profile details the provider supplies, such as your name. We use these to create or recognise your game account. We do not receive your Google password.</li>
         <li><strong>Game information:</strong> your display name, guest or signed-in account identifier, games you host or join, selected songs, game settings and TV pairing information.</li>
         <li><strong>Feedback:</strong> messages and categories you submit through the report-a-problem form, linked to your game account and app version.</li>
         <li><strong>Technical information:</strong> hosting and API services may process IP addresses, request times, browser/device information and error or security logs.</li>
@@ -49,7 +49,7 @@ function PrivacyPolicy() {
     <section><h2>Who can see it</h2>
       <p>Your display name and saved songs are visible to other players in the same game and on connected game displays. The host can edit players' votes. Treat invite links and game codes as information you share with people you want in the game.</p>
       <p>Account email addresses are not included in the game's player list. The site operator can access stored account/game information and feedback for administration and support.</p>
-      <p>AWS hosts the website and backend; the backend is configured in Sydney, Australia. Hosting delivery, sign-in providers and other external services may process technical information outside Australia under their own policies. Google or Apple handles its own sign-in process. The site loads fonts from Google Fonts, and radio playback connects to the external triple j stream and its delivery provider. These services can receive your IP address and request information when your browser connects to them.</p>
+      <p>AWS hosts the website and backend; the backend is configured in Sydney, Australia. Hosting delivery, sign-in providers and other external services may process technical information outside Australia under their own policies. Google handles its own sign-in process. The site loads fonts from Google Fonts, and radio playback connects to the external triple j stream and its delivery provider. These services can receive your IP address and request information when your browser connects to them.</p>
     </section>
     <section><h2>Browser storage</h2>
       <p>The game uses browser storage for your sign-in token, account details, unsaved vote drafts and temporary guest-account recovery information. Clearing site data or using a different browser can remove local drafts and access to an unlinked guest account. Signing out does not itself delete your server account or saved votes.</p>
@@ -60,7 +60,7 @@ function PrivacyPolicy() {
     </section>
     <section><h2>Access, correction, deletion and complaints</h2>
       <p>You can change your display name and edit your own votes in the game. To request access to, correction of or deletion of your account and related information, or to make a privacy complaint, email <Contact />. We may ask for enough information to verify your account before acting. Do not send passwords or sign-in tokens.</p>
-      <p>You can also revoke the game's access through your Google or Apple account settings. Revoking provider access does not automatically delete records already stored by the game; contact us for deletion.</p>
+      <p>You can also revoke the game's access through your Google account settings. Revoking provider access does not automatically delete records already stored by the game; contact us for deletion.</p>
     </section>
     <section><h2>Updates</h2><p>We will update this page when our information practices change and revise the date above. Contact <Contact /> if you have questions about a change.</p></section>
   </>;

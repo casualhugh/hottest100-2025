@@ -1,18 +1,47 @@
 
 [Unit]
-Description = pocketbase
+Description=Hottest 100 PocketBase
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
-Type             = simple
-User             = root
-Group            = root
-LimitNOFILE      = 4096
-Restart          = always
-RestartSec       = 5s
-StandardOutput   = append:/home/ec2-user/std.log
-StandardError    = append:/home/ec2-user/std.log
-WorkingDirectory = /home/ec2-user/service/backend
-ExecStart        = /home/ec2-user/service/backend/pocketbase serve api.hottest100game.com
+Type=simple
+User=pocketbase
+Group=pocketbase
+WorkingDirectory=/opt/hottest100/current
+EnvironmentFile=/etc/pocketbase/pocketbase.env
+Environment=GOMEMLIMIT=256MiB
+ExecStart=/opt/hottest100/current/pocketbase serve ${PB_DOMAIN} --dir=/var/lib/pocketbase --hooksDir=/opt/hottest100/current/pb_hooks --migrationsDir=/opt/hottest100/current/pb_migrations --automigrate=false --encryptionEnv=PB_ENCRYPTION_KEY
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=60
+LimitNOFILE=8192
+UMask=0077
+StateDirectory=pocketbase
+StateDirectoryMode=0700
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pocketbase
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+# This app needs no AWS credentials. Block instance metadata as defence in depth.
+IPAddressDeny=169.254.169.254/32
+IPAddressDeny=fd00:ec2::254/128
 
 [Install]
-WantedBy = multi-user.target
+WantedBy=multi-user.target

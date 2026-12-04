@@ -1,0 +1,313 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Hottest 100: Amazon Linux 2023 ARM64, small EC2, encrypted disk, restricted SSH. No backups or S3.",
+  "Parameters": {
+    "KeyName": {
+      "Type": "AWS::EC2::KeyPair::KeyName",
+      "Default": "hottest100-admin",
+      "Description": "Existing SSH key pair in this region"
+    },
+    "HomeIp": {
+      "Type": "String",
+      "Description": "One public IPv4 address permitted to SSH (without /32)",
+      "AllowedPattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$"
+    },
+    "InstanceType": {
+      "Type": "String",
+      "Default": "t4g.nano",
+      "AllowedValues": [
+        "t4g.nano",
+        "t4g.micro",
+        "t4g.small"
+      ]
+    },
+    "Ami": {
+      "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
+      "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64",
+      "Description": "Official Amazon Linux 2023 ARM64 AMI"
+    }
+  },
+  "Resources": {
+    "Vpc": {
+      "Type": "AWS::EC2::VPC",
+      "Properties": {
+        "CidrBlock": "10.100.0.0/16",
+        "EnableDnsSupport": true,
+        "EnableDnsHostnames": true,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hottest100game"
+          }
+        ]
+      }
+    },
+    "Gateway": {
+      "Type": "AWS::EC2::InternetGateway",
+      "Properties": {
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hottest100game"
+          }
+        ]
+      }
+    },
+    "GatewayAttachment": {
+      "Type": "AWS::EC2::VPCGatewayAttachment",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "InternetGatewayId": {
+          "Ref": "Gateway"
+        }
+      }
+    },
+    "Subnet": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "CidrBlock": "10.100.1.0/24",
+        "AvailabilityZone": {
+          "Fn::Select": [
+            0,
+            {
+              "Fn::GetAZs": ""
+            }
+          ]
+        },
+        "MapPublicIpOnLaunch": false,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hottest100game"
+          }
+        ]
+      }
+    },
+    "Routes": {
+      "Type": "AWS::EC2::RouteTable",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hottest100game"
+          }
+        ]
+      }
+    },
+    "InternetRoute": {
+      "Type": "AWS::EC2::Route",
+      "DependsOn": "GatewayAttachment",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "Routes"
+        },
+        "DestinationCidrBlock": "0.0.0.0/0",
+        "GatewayId": {
+          "Ref": "Gateway"
+        }
+      }
+    },
+    "SubnetRoutes": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "SubnetId": {
+          "Ref": "Subnet"
+        },
+        "RouteTableId": {
+          "Ref": "Routes"
+        }
+      }
+    },
+    "SecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "Public HTTP/HTTPS; SSH from one home IP only",
+        "VpcId": {
+          "Ref": "Vpc"
+        },
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hottest100game"
+          }
+        ],
+        "SecurityGroupIngress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 22,
+            "ToPort": 22,
+            "CidrIp": {
+              "Fn::Join": [
+                "",
+                [
+                  {
+                    "Ref": "HomeIp"
+                  },
+                  "/32"
+                ]
+              ]
+            },
+            "Description": "Home SSH - update this stack parameter when your IP changes"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 80,
+            "ToPort": 80,
+            "CidrIp": "0.0.0.0/0",
+            "Description": "ACME certificate validation and HTTPS redirects"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Public game API"
+          }
+        ],
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 80,
+            "ToPort": 80,
+            "CidrIp": "0.0.0.0/0",
+            "Description": "OS package repositories"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Updates, OAuth, ABC metadata and ACME"
+          }
+        ]
+      }
+    },
+    "Instance": {
+      "Type": "AWS::EC2::Instance",
+      "DependsOn": [
+        "InternetRoute",
+        "SubnetRoutes"
+      ],
+      "Properties": {
+        "ImageId": {
+          "Ref": "Ami"
+        },
+        "InstanceType": {
+          "Ref": "InstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyName"
+        },
+        "SubnetId": {
+          "Ref": "Subnet"
+        },
+        "SecurityGroupIds": [
+          {
+            "Ref": "SecurityGroup"
+          }
+        ],
+        "CreditSpecification": {
+          "CPUCredits": "standard"
+        },
+        "MetadataOptions": {
+          "HttpTokens": "required",
+          "HttpPutResponseHopLimit": 1,
+          "HttpEndpoint": "enabled",
+          "HttpProtocolIpv6": "disabled",
+          "InstanceMetadataTags": "disabled"
+        },
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/xvda",
+            "Ebs": {
+              "VolumeSize": 8,
+              "VolumeType": "gp3",
+              "Encrypted": true,
+              "DeleteOnTermination": true
+            }
+          }
+        ],
+        "DisableApiTermination": true,
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hottest100game"
+          },
+          {
+            "Key": "Name",
+            "Value": "hottest100-api"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": "#!/bin/bash\n# EC2 user data: infrastructure only. deploy.ps1 installs the application later.\nset -euo pipefail\numask 077\n# Provision swap BEFORE dnf: package updates can exhaust a nano's 512 MiB RAM.\n# Swap is on the encrypted root disk, not a substitute for enough physical RAM.\nif ! swapon --show=NAME --noheadings | grep -qx /swapfile; then\n  if [ ! -f /swapfile ]; then\n    dd if=/dev/zero of=/swapfile bs=1M count=1024 status=none\n    chmod 0600 /swapfile\n    mkswap /swapfile\n  fi\n  swapon /swapfile\nfi\ngrep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab\nif [ \"${1:-}\" = --swap-only ]; then\n  echo 'Swap is ready:'\n  free -m\n  exit 0\nfi\n\n# Elastic IP association can lag the start of user data by a few seconds.\nfor attempt in {1..10}; do\n  if dnf upgrade --releasever=latest -y; then break; fi\n  if [ \"$attempt\" -eq 10 ]; then exit 1; fi\n  sleep 5\ndone\n# AL2023 already includes curl-minimal; do not install the conflicting full curl.\ndnf install -y unzip tar openssl\n\ninstall -d -m 0755 /etc/ssh/sshd_config.d /etc/systemd/journald.conf.d\n# Use an early filename: OpenSSH uses the first value it reads.\ncat >/etc/ssh/sshd_config.d/00-hottest100.conf <<'EOF'\nPermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nPubkeyAuthentication yes\nX11Forwarding no\nAllowAgentForwarding no\nMaxAuthTries 3\nLoginGraceTime 30\nEOF\n/usr/sbin/sshd -t\nsystemctl reload sshd\n\ncat >/etc/systemd/journald.conf.d/hottest100.conf <<'EOF'\n[Journal]\nSystemMaxUse=100M\nRuntimeMaxUse=30M\nMaxRetentionSec=7day\nEOF\nsystemctl restart systemd-journald\n\n# AL2023 repositories are version locked; latest is intentional for patching.\n# No automatic reboot; check the running kernel after updates.\ncat >/etc/systemd/system/hottest-security-update.service <<'EOF'\n[Unit]\nDescription=Install Amazon Linux security updates\nWants=network-online.target\nAfter=network-online.target\n[Service]\nType=oneshot\nExecStart=/usr/bin/dnf upgrade --releasever=latest --security -y\nNice=10\nEOF\ncat >/etc/systemd/system/hottest-security-update.timer <<'EOF'\n[Unit]\nDescription=Daily Amazon Linux security updates (early morning Australia)\n[Timer]\nOnCalendar=*-*-* 17:00:00 UTC\nRandomizedDelaySec=15m\nPersistent=true\n[Install]\nWantedBy=timers.target\nEOF\nsystemctl daemon-reload\nsystemctl enable --now hottest-security-update.timer\ntouch /var/lib/hottest-bootstrap-complete\n"
+        }
+      }
+    },
+    "ElasticIp": {
+      "Type": "AWS::EC2::EIP",
+      "DependsOn": "GatewayAttachment",
+      "Properties": {
+        "Domain": "vpc",
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "hottest100game"
+          }
+        ]
+      }
+    },
+    "IpAssociation": {
+      "Type": "AWS::EC2::EIPAssociation",
+      "Properties": {
+        "AllocationId": {
+          "Fn::GetAtt": [
+            "ElasticIp",
+            "AllocationId"
+          ]
+        },
+        "InstanceId": {
+          "Ref": "Instance"
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "PublicIp": {
+      "Value": {
+        "Ref": "ElasticIp"
+      },
+      "Description": "Route 53 A record for api.hottest100game.com"
+    },
+    "InstanceId": {
+      "Value": {
+        "Ref": "Instance"
+      }
+    },
+    "SecurityGroupId": {
+      "Value": {
+        "Ref": "SecurityGroup"
+      }
+    },
+    "SshCommand": {
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            "ssh -i hottest100-admin.pem ec2-user@",
+            {
+              "Ref": "ElasticIp"
+            }
+          ]
+        ]
+      }
+    }
+  }
+}

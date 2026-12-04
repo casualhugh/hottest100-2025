@@ -92,7 +92,7 @@ For the automated Amazon Linux EC2 setup, follow [deployment/README.md](deployme
 
 In the PocketBase dashboard:
 
-- Configure Google and Apple OAuth credentials and callback URLs. Password registration is not part of the user flow. Validate both providers and guest-to-account transfer in the target environment; Apple web sign-in and credential renewal need separate operator setup.
+- Configure Google OAuth credentials and callback URLs. Password registration is not part of the user flow. Validate Google sign-in and guest-to-account transfer in the target environment. Other players can join and add votes as guests.
 - Review the active `events` record: year, session, timestamps, enabled state, phase, delay and finish message. Seed dates are provisional configuration, not a verified broadcast schedule.
 - Import the matching year's catalogue, finish song rules and rehearse permissions before publishing.
 - Keep `HOTTEST_LOCAL` unset. Enable `feed_enabled` when ready for real ABC metadata.
@@ -116,4 +116,4 @@ Export private feedback through operator access and back up the active event bef
 
 ## Validation still required
 
-Real Google/Apple sign-in, both current-year vote-image layouts, OCR on iPhone Safari and Android Chrome, ABC metadata/audio timing, backup restoration and representative concurrency/load rehearsal remain release checks. Desktop synthetic tests alone do not establish these results. No production deployment is part of local implementation.
+Real Google sign-in, both current-year vote-image layouts, OCR on iPhone Safari and Android Chrome, ABC metadata/audio timing, backup restoration and representative concurrency/load rehearsal remain release checks. Desktop synthetic tests alone do not establish these results. No production deployment is part of local implementation.

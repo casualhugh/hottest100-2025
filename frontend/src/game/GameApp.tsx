@@ -184,7 +184,7 @@ function SignIn() {
   const requested = query.get('next') || '/'; const next = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/';
   const hosting = next.startsWith('/new');
   const returnToParty = next.startsWith('/settings/') || next.startsWith('/game/');
-  useEffect(() => { void pb.collection('users').listAuthMethods().then(m => setProviders(m.oauth2?.providers.map(p => p.name).filter(name => ['google', 'apple'].includes(name)) || [])).catch(e => setError(errorText(e))).finally(() => setProvidersReady(true)); }, []);
+  useEffect(() => { void pb.collection('users').listAuthMethods().then(m => setProviders(m.oauth2?.providers.map(p => p.name).filter(name => name === 'google') || [])).catch(e => setError(errorText(e))).finally(() => setProvidersReady(true)); }, []);
   function login(provider: string) {
     setBusy(true); setError('');
     try { if (user?.guest) transfer.prepare(user); }
@@ -194,9 +194,9 @@ function SignIn() {
       await transfer.complete(auth.record.id); navigate(next);
     }).catch(e => setError(errorText(e))).finally(() => setBusy(false));
   }
-  return <Frame title={hosting ? 'Sign in to host' : 'Sign in'} backTo={returnToParty ? next : '/'} backLabel={returnToParty ? 'Back to party' : 'Home'}><p>{hosting ? 'No new password to remember. Friends can join your game without signing in.' : 'Use Google or Apple to return to your games and votes, including on another device.'}</p>
+  return <Frame title={hosting ? 'Sign in to host' : 'Sign in'} backTo={returnToParty ? next : '/'} backLabel={returnToParty ? 'Back to party' : 'Home'}><p>{hosting ? 'No new password to remember. Friends can join your game without signing in.' : 'Use Google to return to your games and votes, including on another device.'}</p>
     {user && !user.guest && !transfer.pending && <Link className="button" to={next}>{hosting ? 'Continue hosting' : 'Continue'}<ArrowRight aria-hidden="true" /></Link>}
-    {['google', 'apple'].map(provider => <button key={provider} disabled={busy || !providers.includes(provider)} onClick={() => login(provider)}>Continue with {provider === 'google' ? 'Google' : 'Apple'}</button>)}
+    <button disabled={busy || !providers.includes('google')} onClick={() => login('google')}>Continue with Google</button>
     {!providersReady && <p className="muted" role="status">Loading sign-in options...</p>}
     {providersReady && !providers.length && !error && <p className="muted">Social sign-in hasn't been configured on this server yet.</p>}
     {user?.guest && <p className="fine">Your guest memberships will move with you. If your signed-in account already has votes in a game, those votes are kept.</p>}

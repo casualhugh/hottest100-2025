@@ -53,7 +53,7 @@ test('a guest can find social sign-in from home or their party and return to tha
   await page.getByRole('link', { name: 'Sign in to save your place', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Continue with Apple' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue with Apple' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Back to party', exact: true })).toHaveAttribute('href', '/settings/winter');
 });
 
