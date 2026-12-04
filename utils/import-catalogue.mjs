@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
 const url = process.env.PB_URL;
 const token = process.env.PB_ADMIN_TOKEN;
-if (!url || !token) throw new Error('Set PB_URL and PB_ADMIN_TOKEN in your environment; never put the token in frontend settings.');
 const rows = JSON.parse(await readFile(process.argv[2] || 'data/import-2026.json', 'utf8'));
 if (!process.argv.includes('--apply')) { console.log(`Preview: ${rows.length} songs; ${rows.filter(s => !s.game_rule).length} missing rules. Add --apply to import.`); process.exit(0); }
+if (!url || !token) throw new Error('Set PB_URL and PB_ADMIN_TOKEN in your environment; never put the token in frontend settings.');
 for (const row of rows) {
   const endpoint = `${url}/api/collections/songs/records`;
   const existing = await fetch(`${endpoint}/${row.id}`, { headers: { Authorization: token } });

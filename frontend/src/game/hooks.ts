@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, API_URL, ApiError, errorText, pb } from './api';
 import { requestJson } from './request';
+import { loadCatalogue } from './catalogue-loader';
 import { readTransfer, writeTransfer } from './transfer';
 import type { PendingTransfer } from './transfer';
 import type { EventConfig, Identity, Song } from './types';
@@ -109,7 +110,7 @@ export function useEvent() {
     local: !!live.data?.local, error: live.error, refresh: live.refresh };
 }
 export function useCatalogue(year?: number) {
-  return usePoll<Song[]>(year ? `catalogue-${year}` : '', signal => requestJson(`/catalogue-${year}.json`, { signal }), 300000);
+  return usePoll<Song[]>(year ? `catalogue-${year}` : '', signal => loadCatalogue(year!, API_URL, signal), 300000);
 }
 export function useClock() {
   const [now, setNow] = useState(Date.now());

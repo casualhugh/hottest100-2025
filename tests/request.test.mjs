@@ -2,6 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError, requestJson } from '../frontend/src/game/request.ts';
 import { readTransfer, writeTransfer } from '../frontend/src/game/transfer.ts';
+import { loadCatalogue } from '../frontend/src/game/catalogue-loader.ts';
+
+test('missing static catalogue falls back to public songs with year filtering and pagination', async () => {
+  const original = globalThis.fetch;
+  const calls = [];
+  try {
+    globalThis.fetch = async url => {
+      calls.push(url);
+      if (url.startsWith('/catalogue-')) return new Response('{}', { status: 404 });
+      const query = new URL(url).searchParams;
+      assert.equal(query.get('filter'), 'year = 2026');
+      return new Response(JSON.stringify({ items: [{ id: query.get('page') }], totalPages: 2 }));
+    };
+    assert.deepEqual(await loadCatalogue(2026, 'https://example.test'), [{ id: '1' }, { id: '2' }]);
+    assert.equal(calls.length, 3);
+    globalThis.fetch = async url => url.startsWith('/catalogue-')
+      ? new Response('{}', { status: 404 })
+      : new Response(JSON.stringify({ items: [], totalPages: 0 }));
+    await assert.rejects(loadCatalogue(2026, 'https://example.test'), /2026 song list hasn’t been loaded/);
+  } finally { globalThis.fetch = original; }
+});
 
 test('requests preserve terminal HTTP errors for workflow recovery', async () => {
   const original = globalThis.fetch;

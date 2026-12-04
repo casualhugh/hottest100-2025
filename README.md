@@ -69,7 +69,7 @@ Dev and build commands prepare same-origin OCR workers, WASM and English assets 
 
 Run commands from the repository root. The editable source for this year is `data/rules-2026.csv`.
 
-Catalogue sources, rules CSVs, import payloads and generated public catalogues are deliberately excluded from git. After a fresh clone, transfer the source JSON and rules CSV separately, then generate the catalogue before seeding, browser tests or deployment. The deployed frontend still needs the generated `frontend/public/catalogue-YEAR.json`.
+Catalogue sources, rules CSVs, import payloads and generated public catalogues are deliberately excluded from git. After a fresh clone, transfer the source JSON and rules CSV separately, then generate the catalogue before seeding or browser tests. The frontend uses `frontend/public/catalogue-YEAR.json` when included in the build; otherwise it loads that year's public songs from PocketBase. Import the catalogue into the live `songs` collection before players enter votes. From your allowed home IP, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\utils\import-catalogue.ps1 -Apply` and enter your PocketBase superuser credentials when prompted. Omit `-Apply` for a preview without signing in. Credentials are not saved to disk.
 
 ```powershell
 # Create a new CSV; refuses to overwrite an existing file.

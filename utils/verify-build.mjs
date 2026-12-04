@@ -20,5 +20,5 @@ const event = JSON.parse(await readFile(resolve(dist, 'event-config.json'), 'utf
 try {
   await access(resolve(dist, `catalogue-${event.year}.json`));
 } catch {
-  console.warn(`Catalogue for ${event.year} is absent. Provide it separately before testing vote entry/OCR matching on the deployed app (see README.md).`);
+  console.warn(`Static catalogue for ${event.year} is absent. Ensure the live PocketBase songs collection is imported for the automatic fallback (see README.md).`);
 }
