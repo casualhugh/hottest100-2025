@@ -126,12 +126,12 @@ function Home() {
     </>}
     {!online && phase !== 'finished' && <p role="status" className="muted">{phase === 'live' ? 'The game server is unavailable. Reconnecting…' : 'Party setup will be available when the game server is online.'}</p>}
     <nav className="home-links" aria-label="More options">
-      {canPlay && <Link className="subtle" to="/pair">Enable TV mode</Link>}
-      <Link className="subtle" to="/how-to-play">How to play</Link>
       <div className="home-auth">
         {canPlay && (!user || user.guest) && <Link className="subtle" to="/login?next=%2F" aria-label={user?.guest ? 'Sign in to keep your games' : 'Sign in to find your games'}>Sign in</Link>}
         <SignOutButton compact />
       </div>
+      <Link className="subtle" to="/how-to-play">How to play</Link>
+      {canPlay && <Link className="subtle" to="/pair">TV mode</Link>}
     </nav>
     <LegalLinks />
   </main>;
