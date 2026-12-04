@@ -134,7 +134,6 @@ function Home() {
       </div>
     </nav>
     <LegalLinks />
-    <p className="fine">Unofficial. Not affiliated with triple j.</p>
   </main>;
 }
 function HowToPlay() {
@@ -194,7 +193,7 @@ function SignIn() {
       await transfer.complete(auth.record.id); navigate(next);
     }).catch(e => setError(errorText(e))).finally(() => setBusy(false));
   }
-  return <Frame title={hosting ? 'Sign in to host' : 'Sign in'} backTo={returnToParty ? next : '/'} backLabel={returnToParty ? 'Back to party' : 'Home'}><p>{hosting ? 'No new password to remember. Friends can join your game without signing in.' : 'Use Google to return to your games and votes, including on another device.'}</p>
+  return <Frame title={hosting ? 'Sign in to host' : 'Sign in'} backTo={returnToParty ? next : '/'} backLabel={returnToParty ? 'Back to party' : 'Home'}><p>{hosting ? 'Friends can join your game without signing in.' : 'Use Google to return to your games and votes, including on another device.'}</p>
     {user && !user.guest && !transfer.pending && <Link className="button" to={next}>{hosting ? 'Continue hosting' : 'Continue'}<ArrowRight aria-hidden="true" /></Link>}
     <button disabled={busy || !providers.includes('google')} onClick={() => login('google')}>Continue with Google</button>
     {!providersReady && <p className="muted" role="status">Loading sign-in options...</p>}
@@ -619,7 +618,6 @@ function PublicHoldingPage() {
     <p className="fine">An unofficial party game for triple j's Hottest 100. Join friends, add your songs and follow the countdown challenges together.</p>
     <a className="subtle" href="/how-to-play">How to play</a>
     <LegalLinks />
-    <p className="fine">Unofficial. Not affiliated with triple j.</p>
   </main></div>;
 }
 function AppEntry() {

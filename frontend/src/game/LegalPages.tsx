@@ -7,6 +7,7 @@ export function LegalLinks() {
   return <nav className="legal-links" aria-label="Legal information">
     <a href="/privacy-policy">Privacy policy</a>
     <a href="/terms-of-service">Terms of service</a>
+    <p className="fine">Not affiliated with triple j.</p>
   </nav>;
 }
 
