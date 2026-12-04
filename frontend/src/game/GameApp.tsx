@@ -183,14 +183,17 @@ function SignIn() {
   const [otpEnabled, setOtpEnabled] = useState(false), [email, setEmail] = useState(''), [code, setCode] = useState('');
   const [otp, setOtp] = useState<{ id: string; email: string; sentAt: number }>();
   const [emailStatus, setEmailStatus] = useState('');
+  const [emailExpanded, setEmailExpanded] = useState(false);
   const now = useClock();
   const resendSeconds = otp ? Math.max(0, Math.ceil((otp.sentAt + 60000 - now) / 1000)) : 0;
   const requested = query.get('next') || '/'; const next = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/';
   const hosting = next.startsWith('/new');
   const returnToParty = next.startsWith('/settings/') || next.startsWith('/game/');
   useEffect(() => { void pb.collection('users').listAuthMethods().then(m => {
-    setProviders(m.oauth2?.providers.map(p => p.name).filter(name => name === 'google') || []);
+    const available = m.oauth2?.providers.map(p => p.name).filter(name => name === 'google') || [];
+    setProviders(available);
     setOtpEnabled(m.otp?.enabled === true);
+    if (m.otp?.enabled && !available.includes('google')) setEmailExpanded(true);
   }).catch(e => setError(errorText(e))).finally(() => setProvidersReady(true)); }, []);
   async function sendCode() {
     if (busy || resendSeconds > 0) return;
@@ -200,6 +203,7 @@ function SignIn() {
     try {
       const result = await pb.collection('users').requestOTP(address);
       setOtp({ id: result.otpId, email: address, sentAt: Date.now() }); setCode('');
+      setEmailExpanded(true);
       setEmailStatus('Code requested. Check your inbox and your junk or spam folder.');
     } catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
@@ -227,11 +231,12 @@ function SignIn() {
   }
   return <Frame title={hosting ? 'Sign in to host' : 'Sign in'} backTo={returnToParty ? next : '/'} backLabel={returnToParty ? 'Back to party' : 'Home'}><p>{hosting ? 'Friends can join your game without signing in.' : 'Sign in to return to your games and votes, including on another device.'}</p>
     {user && !user.guest && !transfer.pending && <Link className="button" to={next}>{hosting ? 'Continue hosting' : 'Continue'}<ArrowRight aria-hidden="true" /></Link>}
-    {otpEnabled && <section aria-label="Email sign-in">
+    {(!providersReady || providers.includes('google') || !otpEnabled) && <button disabled={busy || !providers.includes('google')} onClick={() => login('google')}>Continue with Google</button>}
+    {otpEnabled && <details className="email-signin" open={emailExpanded} onToggle={e => setEmailExpanded(e.currentTarget.open)}>
+      <summary>{providers.includes('google') ? 'Use email instead' : 'Sign in with email'}<ChevronDown aria-hidden="true" /></summary>
       {!otp ? <form onSubmit={e => { e.preventDefault(); void sendCode(); }}>
         <label>Email address<input type="email" autoComplete="email" required maxLength={254} value={email} disabled={busy} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" /></label>
         <button disabled={busy || !email.trim()}>{busy ? 'Requesting code...' : 'Email me a sign-in code'}</button>
-        <p className="fine">No password needed. New here? A code lets you create an account too.</p>
       </form> : <>
         <p>Check your email at <strong>{otp.email}</strong>.</p>
         <p className="fine">Can't find it? Check your junk or spam folder. Codes expire after 10 minutes.</p>
@@ -243,9 +248,7 @@ function SignIn() {
         <button className="subtle" disabled={busy} onClick={() => { setOtp(undefined); setCode(''); setError(''); setEmailStatus(''); }}>Use a different email</button>
       </>}
       {emailStatus && <p role="status" className="fine">{emailStatus}</p>}
-    </section>}
-    {otpEnabled && providers.includes('google') && <p className="fine signin-divider">or</p>}
-    {(!providersReady || providers.includes('google') || !otpEnabled) && <button disabled={busy || !providers.includes('google')} onClick={() => login('google')}>Continue with Google</button>}
+    </details>}
     {!providersReady && <p className="muted" role="status">Loading sign-in options...</p>}
     {providersReady && !providers.length && !otpEnabled && !error && <p className="muted">Sign-in hasn't been configured on this server yet.</p>}
     {user?.guest && <p className="fine">Your guest memberships will move with you. If your signed-in account already has votes in a game, those votes are kept.</p>}

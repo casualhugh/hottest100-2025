@@ -122,6 +122,14 @@ section.import-panel, .panel > section { margin: 24px 0; border-top: 1px solid #
 .legal-page li { margin: 12px 0; }
 .legal-page a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .legal-brand { margin-top: 28px; font-weight: 700; }
+.email-signin { margin-top: 16px; border-top: 1px solid #ffffff24; }
+.email-signin > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 14px 0; cursor: pointer; list-style: none; font-size: .95rem; }
+.email-signin > summary::-webkit-details-marker { display: none; }
+.email-signin > summary::marker { content: ''; }
+.email-signin > summary svg { width: 18px; height: 18px; flex-shrink: 0; }
+.email-signin[open] > summary svg { transform: rotate(180deg); }
+.email-signin > summary:focus-visible { outline: 3px solid white; outline-offset: 4px; border-radius: 4px; }
+.email-signin label { margin-top: 8px; }
 @keyframes how-appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @media(max-width: 540px) { .how-steps { grid-template-columns: 1fr; gap: 10px; }.how-steps li { display: flex; align-items: flex-start; gap: 14px; padding: 16px; }.how-icon { flex-shrink: 0; margin: 0; }.how-intro { margin-bottom: 20px; } }
 @media(prefers-reduced-motion: reduce) { .how-steps li, .how-demo, .how-demo-rule { animation: none; } }
