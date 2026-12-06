@@ -17,7 +17,7 @@ export default function LegalPage({ document }: { document: LegalDocument }) {
     <a className="back" href="/">Home</a>
     <p className="legal-brand">Hottest 100 The Game</p>
     <h1>{title}</h1>
-    <p className="muted">Last updated: <time dateTime="2026-12-04">4 December 2026</time></p>
+    <p className="muted">Last updated: <time dateTime="2026-12-06">6 December 2026</time></p>
     {document === 'privacy' ? <PrivacyPolicy /> : <TermsOfService />}
     <LegalLinks />
   </main></div>;
@@ -35,6 +35,7 @@ function PrivacyPolicy() {
         <li><strong>Sign-in details:</strong> email-code sign-in uses the email address you provide and a temporary one-time code to create or recognise your game account. When you sign in with Google, we receive a provider account identifier, email address and basic profile details such as your name. We do not receive your Google password.</li>
         <li><strong>Game information:</strong> your display name, guest or signed-in account identifier, games you host or join, selected songs, game settings and TV pairing information.</li>
         <li><strong>Feedback:</strong> messages and categories you submit through the report-a-problem form, linked to your game account and app version.</li>
+        <li><strong>Rule suggestions:</strong> the song and rule you submit, submission time and review status. Suggestions do not require signing in and are visible to the site operator for review; they are not automatically published.</li>
         <li><strong>Technical information:</strong> hosting and API services may process IP addresses, request times, browser/device information and error or security logs.</li>
       </ul>
       <p>Guest play does not require a social account. It still creates a game identifier and stores the information needed for your participation.</p>

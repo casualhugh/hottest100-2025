@@ -11,6 +11,7 @@ import { useLiveHlsAudio } from '../hooks/useLiveHlsAudio';
 import { APP_BASE_PATH, appUrl } from './deployment';
 import { isAppPath, launchedPreviewRedirect } from './routing';
 import LegalPage, { LegalLinks } from './LegalPages';
+import RuleSuggestions from './RuleSuggestions';
 import './game.css';
 
 const OcrImport = lazy(() => import('./OcrImport'));
@@ -96,7 +97,7 @@ function EventMessage({ event }: { event: EventConfig }) {
   </div><p>{new Date(event.starts_at).toLocaleString('en-AU', { dateStyle: 'full', timeStyle: 'short' })}</p></div>;
 }
 function Home() {
-  const { event, online, user } = useApp(); const [code, setCode] = useState('');
+  const { event, online, user, catalogue, catalogueError } = useApp(); const [code, setCode] = useState('');
   const [gamesOpen, setGamesOpen] = useState(false);
   const location = useLocation();
   const memberships = usePoll<GameSummary[]>(user ? `my-games:${user.id}` : '', signal => api('/my-games', undefined, 'GET', signal), 15000);
@@ -125,6 +126,7 @@ function Home() {
       </div>
     </>}
     {!online && phase !== 'finished' && <p role="status" className="muted">{phase === 'live' ? 'The game server is unavailable. Reconnecting…' : 'Party setup will be available when the game server is online.'}</p>}
+    {event && online && <RuleSuggestions songs={catalogue} catalogueError={catalogueError} year={event.year} />}
     <nav className="home-links" aria-label="More options">
       <div className="home-auth">
         {canPlay && (!user || user.guest) && <Link className="subtle" to="/login?next=%2F" aria-label={user?.guest ? 'Sign in to keep your games' : 'Sign in to find your games'}>Sign in</Link>}

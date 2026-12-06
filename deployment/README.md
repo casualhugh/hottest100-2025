@@ -230,6 +230,26 @@ exit
 sudo systemctl start pocketbase hottest-feed.timer
 ```
 
+## Song rule suggestions
+
+Deploy the backend to apply the `rule_suggestions` migration and install its public
+submission route, then deploy the frontend through Amplify. The home page has a
+"Suggest a song rule" form using the current year's imported official songs. No
+sign-in is required. The backend accepts at most five submissions per minute per
+IP, ignores exact duplicate song/rule submissions and keeps suggestions private.
+
+Suggestions close exactly seven days before the active event's `starts_at`, using
+server time. Disabled, live or finished events do not accept suggestions. Updating
+the event start time also updates the deadline; no timer or yearly code change is
+needed. The frontend displays the deadline in the visitor's local timezone.
+
+Review submissions in the PocketBase `rule_suggestions` collection, expanding the
+`song` relation to see its artist/title. Submissions start as `pending`. To use a
+suggestion, update the corresponding song's `game_rule` and mark the suggestion
+`accepted`; use `rejected` for others. Changing review status alone never publishes
+a rule. Keep your local rules CSV in sync with accepted changes before regenerating
+catalogue files; a bundled static catalogue can retain older rules.
+
 ## End of season
 
 Export/deploy the frontend's finished-event snapshot before removing the backend
