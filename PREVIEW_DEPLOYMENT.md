@@ -4,16 +4,16 @@ The frontend can be built in one of two modes using `VITE_APP_BASE_PATH`.
 
 | Build setting | Public `/` | App routes | Generated invitation |
 | --- | --- | --- | --- |
-| `/_` (production default) | Public holding page | `/_/`, `/_/game/winter`, `/_/votes/winter`, etc. | `https://hottest100game.com/_/join/winter` |
-| `/` (development default) | Normal game Home | `/game/winter`, `/votes/winter`, etc. | `https://hottest100game.com/join/winter` |
+| `/_` (optional preview) | Public holding page | `/_/`, `/_/game/winter`, `/_/votes/winter`, etc. | `https://hottest100game.com/_/join/winter` |
+| `/` (default) | Normal game Home | `/game/winter`, `/votes/winter`, etc. | `https://hottest100game.com/join/winter` |
 
-Production builds default to preview when no setting is supplied, to avoid an accidental public launch. An explicit environment value takes precedence, including one in `.env.local` on your own computer. Set `/` explicitly when ready to launch.
+Development and production builds default to public launch at `/`. An explicit environment value takes precedence, including one in `.env.local` on your own computer. Remove an existing `/_` setting or change it to `/` when launching.
 
 This is a soft launch, not access control. Anyone who knows the preview URL can use it. The holding page links only to the public `/how-to-play` explanation, which works without the backend and returns to the public countdown. It does not link into the preview app. Preview builds include a `noindex, nofollow` robots meta tag. The app's source/static assets remain publicly served. Use hosting-level password/access protection if the preview must genuinely be private; do not put a supposed secret password in frontend code or a `VITE_` variable.
 
 ## Deploy the preview
 
-1. Keep the existing Amplify UI build configuration. Set `VITE_APP_BASE_PATH=/_` and the intended `VITE_API_URL` in Amplify's environment settings. No active `.env` file needs committing. With the base-path variable absent, production still defaults to `/_`; an explicit `/` would select public launch instead.
+1. Keep the existing Amplify UI build configuration. Set `VITE_APP_BASE_PATH=/_` and the intended `VITE_API_URL` in Amplify's environment settings. No active `.env` file needs committing. With the base-path variable absent, production defaults to public launch at `/`.
 2. Use Node 22, `npm ci --include=dev` and `npm run build` from `frontend/`. Output is `frontend/dist` relative to the repository root, or `dist` relative to the frontend app root. Optionally run unit tests/lint and `node ../utils/verify-build.mjs /_` from `frontend/` as additional build checks. The separately generated catalogue JSON is intentionally excluded from Git. Include it before building for static loading, or import the matching year's catalogue into the live PocketBase `songs` collection for the frontend's automatic fallback. Vote search/OCR matching require one of these sources. Saving votes also requires the backend songs import.
 3. Ensure the host serves `index.html` for app routes so opening or refreshing `/_/game/winter` works.
 4. Publish that build. The normal domain root should show only the holding page. Open `https://hottest100game.com/_/` yourself to use the preview.
