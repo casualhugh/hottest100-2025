@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Game connection check</title>
+  <style>
+    body { margin: 3% auto; padding: 24px; max-width: 1000px; font: 22px/1.5 sans-serif; background: #18202b; color: #fff; }
+    a { color: #9fd4ff; } button { font: inherit; padding: 12px 24px; margin: 12px 0; }
+    pre { white-space: pre-wrap; overflow-wrap: break-word; background: #0e141d; padding: 20px; font-size: 18px; }
+    :focus { outline: 4px solid #ffda70; }
+  </style>
+</head>
+<body>
+  <h1>Game connection check</h1>
+  <p>This checks public endpoints without signing in. Photograph the results to help diagnose this screen.</p>
+  <p><a id="health" href="https://api.hottest100game.com/api/health">Open the API directly</a> — if this shows a certificate warning, check the TV's date and software updates. Do not bypass the warning.</p>
+  <button id="run" type="button">Run checks again</button>
+  <pre id="results" role="status" aria-live="polite">Starting checks...</pre>
+  <p>If direct API access works but these checks fail, browser request support or cross-origin permissions may be involved. If direct access also fails, check the TV's HTTPS trust, clock, DNS or network path. These tests cannot identify a certificate error automatically.</p>
+  <script>
+    // Independent of the app bundle, modules and modern JavaScript syntax.
+    (function () {
+      var api = 'https://api.hottest100game.com';
+      var match = /[?&]api=([^&]+)/.exec(location.search);
+      try {
+        if (match) {
+          var candidate = decodeURIComponent(match[1]);
+          var parsed = document.createElement('a');
+          parsed.href = candidate;
+          if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && !parsed.username && !parsed.password) api = candidate.replace(/\/$/, '');
+        }
+      } catch (ignore) { /* Use production if the supplied URL is invalid. */ }
+      document.getElementById('health').href = api + '/api/health';
+      var results = document.getElementById('results');
+      var run = document.getElementById('run');
+      function line(text) { results.textContent += '\n' + text; }
+      function detail(error) { return error && (error.name + ': ' + error.message) || String(error); }
+      function xhrCheck(label, url, jsonHeader, done) {
+        var xhr = new XMLHttpRequest();
+        var finished = false;
+        function finish(message) {
+          if (finished) return;
+          finished = true; line(label + ': ' + message); done();
+        }
+        try {
+          xhr.open('GET', url, true);
+          xhr.timeout = 10000;
+          if (jsonHeader) xhr.setRequestHeader('Content-Type', 'application/json');
+          xhr.onload = function () { finish('HTTP ' + xhr.status); };
+          xhr.onerror = function () { finish('Network failure (HTTPS, DNS or CORS; browser hides the cause)'); };
+          xhr.ontimeout = function () { finish('Timed out after 10 seconds'); };
+          xhr.send();
+        } catch (error) { finish(detail(error)); }
+      }
+      function start() {
+        run.disabled = true;
+        results.textContent = 'Browser: ' + navigator.userAgent + '\nDevice time: ' + new Date().toString() + '\nAPI: ' + api +
+          '\nFeatures: fetch=' + (typeof window.fetch) + ', AbortController=' + (typeof window.AbortController) + ', EventSource=' + (typeof window.EventSource);
+        xhrCheck('Basic HTTPS request', api + '/api/health', false, function () {
+          xhrCheck('Game config with JSON header (requires CORS preflight)', api + '/api/hottest/config', true, function () {
+            if (!window.fetch || !window.AbortController) {
+              line('App request: required browser feature is missing'); run.disabled = false; return;
+            }
+            var controller = new AbortController();
+            var fetchFinished = false;
+            var timer = setTimeout(function () { finish('Timed out after 10 seconds'); controller.abort(); }, 10000);
+            function finish(message) {
+              if (fetchFinished) return;
+              fetchFinished = true; clearTimeout(timer); line('App-style fetch: ' + message); run.disabled = false;
+            }
+            try {
+              window.fetch(api + '/api/hottest/config', { headers: { 'Content-Type': 'application/json' }, signal: controller.signal })
+                .then(function (response) {
+                  return response.json().then(function () { finish('HTTP ' + response.status + ', JSON readable'); });
+                }).catch(function (error) { finish(detail(error)); });
+            } catch (error) { finish(detail(error)); }
+          });
+        });
+      }
+      run.onclick = start;
+      start();
+    }());
+  </script>
+</body>
+</html>

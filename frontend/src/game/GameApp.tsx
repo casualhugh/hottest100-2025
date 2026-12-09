@@ -2,7 +2,7 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useR
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Copy as CopyIcon, Expand, Eye, EyeOff, Headphones, LogOut, Minimize, Pause, Pencil, Play as PlayIcon, Settings, Sparkles, Users, X } from 'lucide-react';
 import QRCode from 'qrcode';
-import { api, ApiError, errorText, guest, pb } from './api';
+import { api, API_URL, ApiError, errorText, guest, pb } from './api';
 import { eventPhase, matchVotes, playedIds, searchSongs, visiblePlay } from './core';
 import { useCatalogue, useClock, useEvent, useGuestTransfer, useIdentity, usePoll, useRealtime } from './hooks';
 import { count_msg, group, individual, no_match } from './rules';
@@ -19,6 +19,9 @@ type AppState = ReturnType<typeof useEvent> & ReturnType<typeof useIdentity> & {
 const Context = createContext<AppState | null>(null);
 function useApp() { const c = useContext(Context); if (!c) throw new Error('Missing app context.'); return c; }
 function Notice({ text }: { text?: string }) { return text ? <p role="alert" className="error">{text}</p> : null; }
+function ConnectionCheck() {
+  return <a className="subtle" href={`/connection-check.html?api=${encodeURIComponent(API_URL)}`}>Check this device's connection</a>;
+}
 function RadioButton({ compact = false }: { compact?: boolean }) {
   const { radio } = useApp();
   return <button className={compact ? 'icon-button' : 'radio-button'} onClick={radio.toggle} aria-label={radio.isPlaying ? 'Pause radio' : 'Play radio'}>
@@ -127,6 +130,7 @@ function Home() {
     </>}
     {!online && phase !== 'finished' && <p role="status" className="muted">{phase === 'live' ? 'The game server is unavailable. Reconnecting…' : 'Party setup will be available when the game server is online.'}</p>}
     {event && online && <RuleSuggestions songs={catalogue} catalogueError={catalogueError} year={event.year} />}
+    {!online && <ConnectionCheck />}
     <nav className="home-links" aria-label="More options">
       <div className="home-auth">
         {canPlay && (!user || user.guest) && <Link className="subtle" to="/login?next=%2F" aria-label={user?.guest ? 'Sign in to keep your games' : 'Sign in to find your games'}>Sign in</Link>}
@@ -460,6 +464,7 @@ function PairScreen() {
     }, 2500); return () => { stopped = true; clearInterval(timer); };
   }, [pair, navigate]);
   return <Frame title="Connect this screen"><p>Scan with a phone that's joined your party, or enter this code under Connect a TV on your party page. Anyone in the party can connect this screen. It gets display access only.</p>
+    {(!online || error) && <ConnectionCheck />}
     {pair && <><strong className="pair-code">{pair.code}</strong><QR value={appUrl(`/connect?pair=${encodeURIComponent(pair.code)}`)} label="Connect this TV from your phone" /><p className="fine">Code expires in ten minutes.</p></>}
     {!online && <p>Waiting for the game server…</p>}<Notice text={error} /><button className="secondary" onClick={() => location.reload()}>Get a new code</button>
   </Frame>;
