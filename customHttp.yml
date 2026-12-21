@@ -1,0 +1,22 @@
+applications:
+  - appRoot: frontend
+    customHeaders:
+      # The HTML shell must be revalidated so a returning TV cannot keep pointing
+      # at an obsolete application bundle after a deployment.
+      - pattern: '/index.html'
+        headers:
+          - key: 'Cache-Control'
+            value: 'no-cache, no-store, must-revalidate'
+      - pattern: '/connection-check.html'
+        headers:
+          - key: 'Cache-Control'
+            value: 'no-cache, no-store, must-revalidate'
+      - pattern: '/event-config.json'
+        headers:
+          - key: 'Cache-Control'
+            value: 'no-cache, must-revalidate'
+      # Vite fingerprints these files; a new deployment produces new URLs.
+      - pattern: '/assets/*'
+        headers:
+          - key: 'Cache-Control'
+            value: 'public, max-age=31536000, immutable'

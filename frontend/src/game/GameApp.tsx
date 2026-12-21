@@ -2,7 +2,7 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useR
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Copy as CopyIcon, Expand, Eye, EyeOff, Headphones, LogOut, Minimize, Pause, Pencil, Play as PlayIcon, Settings, Sparkles, Users, X } from 'lucide-react';
 import QRCode from 'qrcode';
-import { api, API_URL, ApiError, errorText, guest, pb } from './api';
+import { api, API_URL, ApiError, errorText, guest, pb, publicApi } from './api';
 import { eventPhase, matchVotes, playedIds, searchSongs, visiblePlay } from './core';
 import { useCatalogue, useClock, useEvent, useGuestTransfer, useIdentity, usePoll, useRealtime } from './hooks';
 import { count_msg, group, individual, no_match } from './rules';
@@ -35,7 +35,12 @@ function RadioError() {
 function SignOutButton({ compact = false }: { compact?: boolean }) {
   const { user } = useApp(); const [confirming, setConfirming] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { if (confirming) dialog.current?.showModal(); else dialog.current?.close(); }, [confirming]);
+  useEffect(() => {
+    const element = dialog.current; if (!element) return;
+    if (confirming) {
+      if (typeof element.showModal === 'function') element.showModal(); else element.setAttribute('open', '');
+    } else if (typeof element.close === 'function') element.close(); else element.removeAttribute('open');
+  }, [confirming]);
   if (!user) return null;
   return <>
     <button className="subtle" aria-label={`Sign out ${user.name}`} onClick={() => { if (user.guest) setConfirming(true); else pb.authStore.clear(); }}>{compact ? 'Sign out' : `Sign out ${user.name}`}</button>
@@ -317,7 +322,13 @@ function useRoom(code: string, displayKey?: string) {
   const { user } = useApp();
   const navigate = useNavigate();
   const state = usePoll<Game>(!code ? '' : displayKey ? `display:${code}` : user ? `room:${code}:${user.id}` : '',
-    signal => displayKey ? api(`/display/${encodeURIComponent(code)}`, { key: displayKey }, 'POST', signal) : api(`/games/${encodeURIComponent(code)}`, undefined, 'GET', signal));
+    signal => displayKey ? publicApi(`/display/${encodeURIComponent(code)}`, { key: displayKey }, 'POST', signal) : api(`/games/${encodeURIComponent(code)}`, undefined, 'GET', signal));
+  useEffect(() => {
+    if (!displayKey && state.data?.game_code) {
+      try { localStorage.setItem(`current-game:${API_URL}`, state.data.game_code); }
+      catch { /* Pairing still works; the current game just cannot be prioritised. */ }
+    }
+  }, [displayKey, state.data?.game_code]);
   useEffect(() => {
     if (!code || !(state.failure instanceof ApiError) || ![401, 403, 404].includes(state.failure.status)) return;
     const status = state.failure.status;
@@ -359,7 +370,10 @@ function DisplaySettings({ open, onClose, children }: { open: boolean; onClose: 
     onClose();
   };
   useEffect(() => {
-    if (open) dialog.current?.showModal(); else dialog.current?.close();
+    const element = dialog.current; if (!element) return;
+    if (open) {
+      if (typeof element.showModal === 'function') element.showModal(); else element.setAttribute('open', '');
+    } else if (typeof element.close === 'function') element.close(); else element.removeAttribute('open');
   }, [open]);
   return <dialog ref={dialog} className="display-settings" aria-label="Display settings" onCancel={e => { e.preventDefault(); close(); }} onClick={e => {
     if (e.target !== e.currentTarget) return;
@@ -438,6 +452,9 @@ function FitRule({ text }: { text: string }) {
         if (content.current.scrollHeight <= area.current.clientHeight && content.current.scrollWidth <= area.current.clientWidth) { best = mid; low = mid; } else high = mid;
       } content.current.style.fontSize = `${best}px`;
     };
+    if (typeof ResizeObserver !== 'function') {
+      window.addEventListener('resize', fit); fit(); return () => window.removeEventListener('resize', fit);
+    }
     const observer = new ResizeObserver(fit); if (area.current) observer.observe(area.current); fit(); return () => observer.disconnect();
   }, [text]);
   return <div className="rule-fit" ref={area}><p ref={content}>{text}</p></div>;
@@ -446,7 +463,7 @@ function GamePage({ standalone = false, display = false }: { standalone?: boolea
   const { code = '' } = useParams(); const { user, ready } = useApp();
   const displayKey = display ? sessionStorage.getItem(`display:${code}`) || '' : undefined;
   const room = useRoom(standalone ? '' : code, displayKey);
-  const history = usePoll<Play[]>('history', signal => api('/history', undefined, 'GET', signal), 10000);
+  const history = usePoll<Play[]>('history', signal => publicApi('/history', undefined, 'GET', signal), 10000);
   if (display && !displayKey) return <Navigate to="/pair" replace />;
   if (!standalone && !display && ready && !user) return <Navigate to={`/join/${code}`} replace />;
   if (!standalone && !room.data) return <Frame title="Connecting to your party"><p>Loading game…</p><Notice text={room.error} /><Link to={`/join/${code}`}>Join this game</Link></Frame>;
@@ -454,11 +471,11 @@ function GamePage({ standalone = false, display = false }: { standalone?: boolea
 }
 function PairScreen() {
   const { online } = useApp(); const navigate = useNavigate(); const [pair, setPair] = useState<{ code: string; secret: string; expires_at: string }>(); const [error, setError] = useState('');
-  useEffect(() => { let live = true; void api<{ code: string; secret: string; expires_at: string }>('/pair', {}).then(p => { if (live) setPair(p); }).catch(e => setError(errorText(e))); return () => { live = false; }; }, []);
+  useEffect(() => { let live = true; void publicApi<{ code: string; secret: string; expires_at: string }>('/pair', {}).then(p => { if (live) setPair(p); }).catch(e => setError(errorText(e))); return () => { live = false; }; }, []);
   useEffect(() => {
     if (!pair) return; let busy = false, stopped = false;
     const timer = setInterval(() => { if (busy) return; if (Date.now() >= Date.parse(pair.expires_at)) { clearInterval(timer); setError('This code expired. Refresh for a new code.'); return; }
-      busy = true; void api<{ waiting?: boolean; code?: string; key?: string }>('/pair/status', pair).then(s => {
+      busy = true; void publicApi<{ waiting?: boolean; code?: string; key?: string }>('/pair/status', pair).then(s => {
         if (!stopped && s.code && s.key) { sessionStorage.setItem(`display:${s.code}`, s.key); navigate(`/display/${s.code}`); }
       }).catch(e => { if (!stopped) setError(errorText(e)); }).finally(() => { busy = false; });
     }, 2500); return () => { stopped = true; clearInterval(timer); };
@@ -474,20 +491,42 @@ function ConnectTV() {
   const [code, setCode] = useState(''), [pairCode, setPairCode] = useState(query.get('pair') || '');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const games = usePoll<GameSummary[]>(user ? `my-games:${user.id}` : '', signal => api('/my-games', undefined, 'GET', signal), 15000);
+  const currentCode = (() => { try { return localStorage.getItem(`current-game:${API_URL}`) || ''; } catch { return ''; } })();
+  const choices = [...(games.data || [])].sort((a, b) => Number(b.game_code === currentCode) - Number(a.game_code === currentCode));
+  useEffect(() => {
+    if (!code && choices.length) setCode(choices[0].game_code);
+  }, [code, choices]);
+  function connect(selectedCode: string) {
+    const normalized = selectedCode.trim().toLowerCase();
+    if (busy || !normalized || !pairCode.trim()) return;
+    setBusy(true); setError('');
+    void api(`/games/${encodeURIComponent(normalized)}/pair`, { code: pairCode.trim().toUpperCase() })
+      .then(() => navigate(`/game/${encodeURIComponent(normalized)}`))
+      .catch(e => setError(errorText(e))).finally(() => setBusy(false));
+  }
   return <Frame title="Connect a TV">
     {!ready ? <p>Loading your party.</p> : !user ? <><p>Join your party on this phone, then scan the TV code again.</p><Link className="button" to="/">Find your party</Link></> : <>
-      <p>Choose a party you've joined. The TV will show its rules and players, with no editing access.</p>
-      <form onSubmit={e => {
-        e.preventDefault(); if (busy) return; setBusy(true); setError('');
-        void api(`/games/${encodeURIComponent(code.trim().toLowerCase())}/pair`, { code: pairCode.trim().toUpperCase() })
-          .then(() => navigate(`/game/${encodeURIComponent(code.trim().toLowerCase())}`))
-          .catch(e => setError(errorText(e))).finally(() => setBusy(false));
-      }}>
-        <label>Game code<input disabled={busy} list="tv-party-games" placeholder="Enter your party's code" value={code} onChange={e => setCode(e.target.value)} autoCapitalize="none" autoCorrect="off" required maxLength={30} /></label>
-        <datalist id="tv-party-games">{games.data?.map(game => <option key={game.id} value={game.game_code} />)}</datalist>
-        <label>TV pairing code<input disabled={busy} value={pairCode} onChange={e => setPairCode(e.target.value.toUpperCase())} required maxLength={6} /></label>
-        <button disabled={busy}>{busy ? 'Connecting...' : 'Connect TV'}</button>
-      </form>
+      <p>The TV will show the selected party's rules and players, with no editing access.</p>
+      {!games.data && !games.error && <p role="status">Finding your active games…</p>}
+      {!!choices.length && <form className="pair-game-choice" onSubmit={e => { e.preventDefault(); connect(code); }}>
+        {choices.length === 1 ? <div className="pair-game-card"><span className="eyebrow">Your active game</span><strong>{choices[0].game_code}</strong><span>{choices[0].owner === user.id ? 'Hosting' : 'Joined'}</span></div> : <fieldset>
+          <legend>Choose an active game</legend>
+          {choices.map(game => <label className="pair-game-option" key={game.id}>
+            <input type="radio" name="pair-game" value={game.game_code} checked={code === game.game_code} onChange={() => setCode(game.game_code)} />
+            <span><strong>{game.game_code}</strong><small>{game.game_code === currentCode ? 'Currently viewing · ' : ''}{game.owner === user.id ? 'Hosting' : 'Joined'}</small></span>
+          </label>)}
+        </fieldset>}
+        {!query.get('pair') && <label>TV pairing code<input disabled={busy} value={pairCode} onChange={e => setPairCode(e.target.value.toUpperCase())} required maxLength={6} /></label>}
+        <button disabled={busy || !code || !pairCode.trim()}>{busy ? 'Connecting...' : `Connect TV to ${code || 'game'}`}</button>
+      </form>}
+      <details className="manual-pair" open={!games.data || (!!games.data && !choices.length) || undefined}>
+        <summary>Enter a game code instead</summary>
+        <form onSubmit={e => { e.preventDefault(); connect(code); }}>
+          <label>Game code<input disabled={busy} placeholder="Enter your party's code" value={code} onChange={e => setCode(e.target.value)} autoCapitalize="none" autoCorrect="off" required maxLength={30} /></label>
+          <label>TV pairing code<input disabled={busy} value={pairCode} onChange={e => setPairCode(e.target.value.toUpperCase())} required maxLength={6} /></label>
+          <button disabled={busy}>{busy ? 'Connecting...' : 'Connect TV'}</button>
+        </form>
+      </details>
       {!user.guest && <Link className="subtle" to={`/new?pair=${encodeURIComponent(pairCode)}`}>Host a new party instead</Link>}
       <Notice text={error || games.error} />
     </>}

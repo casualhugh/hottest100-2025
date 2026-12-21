@@ -1,13 +1,21 @@
 import PocketBase from 'pocketbase';
 import type { Identity } from './types';
 import { requestJson } from './request';
+import { recoverStoredSession } from './session';
 export { ApiError } from './request';
 
 export const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://127.0.0.1:8090' : 'https://api.hottest100game.com');
+if (typeof localStorage !== 'undefined') recoverStoredSession(localStorage);
 export const pb = new PocketBase(API_URL);
 export async function api<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST', signal?: AbortSignal): Promise<T> {
   return requestJson<T>(`${API_URL}/api/hottest${path}`, {
-    method, headers: { 'Content-Type': 'application/json', ...(pb.authStore.token ? { Authorization: pb.authStore.token } : {}) },
+    method, headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(pb.authStore.token ? { Authorization: pb.authStore.token } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body), signal,
+  });
+}
+export async function publicApi<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST', signal?: AbortSignal): Promise<T> {
+  return requestJson<T>(`${API_URL}/api/hottest${path}`, {
+    method, headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body), signal,
   });
 }

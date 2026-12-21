@@ -3,6 +3,31 @@ import assert from 'node:assert/strict';
 import { ApiError, requestJson } from '../frontend/src/game/request.ts';
 import { readTransfer, writeTransfer } from '../frontend/src/game/transfer.ts';
 import { loadCatalogue } from '../frontend/src/game/catalogue-loader.ts';
+import { recoverStoredSession } from '../frontend/src/game/session.ts';
+
+function authToken(exp) {
+  return `test.${Buffer.from(JSON.stringify({ exp })).toString('base64url')}.test`;
+}
+
+test('session recovery removes only expired or corrupted authentication', () => {
+  const values = new Map([['vote-draft', '["song"]'], ['display:winter', 'display-key']]);
+  const storage = {
+    getItem: key => values.get(key) ?? null,
+    removeItem: key => values.delete(key),
+  };
+  values.set('pocketbase_auth', '{damaged');
+  assert.equal(recoverStoredSession(storage, 2_000_000), 'removed');
+  assert.equal(values.get('vote-draft'), '["song"]');
+  assert.equal(values.get('display:winter'), 'display-key');
+
+  values.set('pocketbase_auth', JSON.stringify({ token: authToken(1), record: { id: 'guest' } }));
+  assert.equal(recoverStoredSession(storage, 2_000_000), 'removed');
+
+  const valid = JSON.stringify({ token: authToken(4_000_000_000), record: { id: 'guest', name: 'Saved guest', guest: true } });
+  values.set('pocketbase_auth', valid);
+  assert.equal(recoverStoredSession(storage, 2_000_000), 'valid');
+  assert.equal(values.get('pocketbase_auth'), valid, 'valid account and guest sessions are preserved byte-for-byte');
+});
 
 test('missing static catalogue falls back to public songs with year filtering and pagination', async () => {
   const original = globalThis.fetch;
@@ -45,6 +70,18 @@ test('a hanging request aborts on timeout and does not block future requests', a
     globalThis.fetch = async () => new Response(JSON.stringify({ recovered: true }));
     assert.deepEqual(await requestJson('http://test.invalid'), { recovered: true });
   } finally { globalThis.fetch = original; }
+});
+test('requests work when an older browser has fetch but no AbortController', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalController = globalThis.AbortController;
+  try {
+    globalThis.AbortController = undefined;
+    globalThis.fetch = async (_url, init) => {
+      assert.equal(init.signal, undefined);
+      return new Response(JSON.stringify({ compatible: true }));
+    };
+    assert.deepEqual(await requestJson('http://test.invalid'), { compatible: true });
+  } finally { globalThis.fetch = originalFetch; globalThis.AbortController = originalController; }
 });
 test('caller cancellation aborts work without being misreported as a timeout', async () => {
   const original = globalThis.fetch;

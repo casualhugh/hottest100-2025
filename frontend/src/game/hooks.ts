@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, API_URL, ApiError, errorText, pb } from './api';
+import { api, API_URL, ApiError, errorText, pb, publicApi } from './api';
 import { requestJson } from './request';
 import { loadCatalogue } from './catalogue-loader';
 import { readTransfer, writeTransfer } from './transfer';
 import type { PendingTransfer } from './transfer';
 import type { EventConfig, Identity, Song } from './types';
+import { identityFromAuthStore } from './session';
 
 export function useGuestTransfer() {
   const key = `pending-guest-transfer:${API_URL}`;
@@ -49,7 +50,7 @@ export function useGuestTransfer() {
   return { pending, prepare, complete, busy, error };
 }
 
-export function usePoll<T>(key: string, loader: (signal: AbortSignal) => Promise<T>, interval = 10000) {
+export function usePoll<T>(key: string, loader: (signal?: AbortSignal) => Promise<T>, interval = 10000) {
   const loaderRef = useRef(loader); loaderRef.current = loader;
   const [data, setData] = useState<T>();
   const [error, setError] = useState('');
@@ -63,22 +64,22 @@ export function usePoll<T>(key: string, loader: (signal: AbortSignal) => Promise
   useEffect(() => {
     if (!key) return;
     let stopped = false; let busy = false;
-    const controller = new AbortController();
+    const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
     const load = async () => {
       if (busy) return; busy = true;
-      try { const result = await loaderRef.current(controller.signal); if (!stopped) { setData(result); setError(''); setFailure(undefined); setUpdated(Date.now()); setNow(Date.now()); } }
+      try { const result = await loaderRef.current(controller?.signal); if (!stopped) { setData(result); setError(''); setFailure(undefined); setUpdated(Date.now()); setNow(Date.now()); } }
       catch (e) { if (!stopped) { setError(errorText(e)); setFailure(e); } }
       finally { busy = false; }
     };
     void load(); const timer = window.setInterval(() => { setNow(Date.now()); void load(); }, interval);
     window.addEventListener('online', load);
-    return () => { stopped = true; controller.abort(); clearInterval(timer); window.removeEventListener('online', load); };
+    return () => { stopped = true; controller?.abort(); clearInterval(timer); window.removeEventListener('online', load); };
   }, [key, revision, interval]);
   const current = activeKey === key;
   return { data: current ? data : undefined, error: current ? error : '', failure: current ? failure : undefined, updated: current ? updated : 0, stale: current && !!updated && now - updated >= Math.max(15000, interval * 3), refresh };
 }
 export function useIdentity() {
-  const [user, setUser] = useState<Identity>();
+  const [user, setUser] = useState<Identity | undefined>(() => pb.authStore.isValid ? identityFromAuthStore(pb.authStore.model) : undefined);
   const [ready, setReady] = useState(false);
   const updateIdentity = useCallback((identity: Identity) => {
     pb.authStore.save(pb.authStore.token, identity);
@@ -90,14 +91,25 @@ export function useIdentity() {
     const load = () => {
       const current = ++revision;
       if (!pb.authStore.isValid) { if (live) { setUser(undefined); setReady(true); } return; }
+      const stored = identityFromAuthStore(pb.authStore.model);
+      if (live && stored) setUser(stored);
       if (live) setReady(false);
-      api<Identity>('/me').then(u => { if (live && current === revision) { setUser(u); setReady(true); } }).catch(e => {
+      api<Identity>('/me').then(u => {
+        if (!live || current !== revision) return;
+        const saved = identityFromAuthStore(pb.authStore.model);
+        if (!saved) { pb.authStore.save(pb.authStore.token, u); return; }
+        setUser(u); setReady(true);
+      }).catch(e => {
         if (live && current === revision) { if (e instanceof ApiError && e.status === 401) pb.authStore.clear(); else setReady(true); }
       });
     };
     load(); const unsubscribe = pb.authStore.onChange(load);
     const timer = setInterval(() => {
-      if (pb.authStore.isValid) void pb.collection('users').authRefresh().catch(() => { /* A temporary outage must not erase a guest's identity. */ });
+      if (pb.authStore.isValid) void pb.collection('users').authRefresh().catch(e => {
+        // Network/server failures keep the last valid account or guest. Only an
+        // explicit authentication rejection makes the saved session unusable.
+        if (e && typeof e === 'object' && 'status' in e && e.status === 401) pb.authStore.clear();
+      });
     }, 30 * 60000);
     return () => { live = false; unsubscribe(); clearInterval(timer); };
   }, []);
@@ -105,7 +117,10 @@ export function useIdentity() {
 }
 export function useEvent() {
   const fallback = usePoll<EventConfig>('static-event', signal => requestJson('/event-config.json', { signal }), 300000);
-  const live = usePoll<{ event: EventConfig; local: boolean; server_time: string }>('event', signal => api('/config', undefined, 'GET', signal), 20000);
+  // Availability is deliberately anonymous. An invalid account token must not
+  // make a healthy public backend look offline, and a simple GET avoids a CORS
+  // preflight on older TV browsers. Failed checks retry automatically.
+  const live = usePoll<{ event: EventConfig; local: boolean; server_time: string }>('event', signal => publicApi('/config', undefined, 'GET', signal), 5000);
   return { event: live.data?.event || fallback.data, online: !!live.data && !live.error && !live.stale,
     local: !!live.data?.local, error: live.error, refresh: live.refresh };
 }

@@ -14,6 +14,7 @@ const request = async (path, token, body, method = body === undefined ? 'GET' : 
   return { status: r.status, data: await r.json() };
 };
 const root = `/api/hottest/games/${game.game_code}`;
+let secondGame, secondHost;
 try {
   assert.equal((await request('/api/hottest/games', guest.token, {})).status, 403, 'guests cannot host');
   assert.equal((await request(root, outsider.token)).status, 403, 'outsider cannot inspect game');
@@ -21,6 +22,17 @@ try {
   const memberships = await request('/api/hottest/my-games', guest.token);
   assert.ok(memberships.data.some(g => g.game_code === game.game_code));
   assert.ok(!(await request('/api/hottest/my-games', outsider.token)).data.some(g => g.game_code === game.game_code));
+  secondHost = await call('/local/host', { name: 'Second host' });
+  const secondCreated = await request('/api/hottest/games', secondHost.token, {});
+  assert.equal(secondCreated.status, 200); secondGame = secondCreated.data;
+  const secondRoot = `/api/hottest/games/${secondGame.game_code}`;
+  assert.equal((await request(secondRoot + '/join', guest.token, {})).status, 200);
+  const multipleMemberships = await request('/api/hottest/my-games', guest.token);
+  assert.deepEqual(new Set(multipleMemberships.data.map(g => g.game_code)), new Set([game.game_code, secondGame.game_code]), 'participants can select every active membership for TV pairing');
+  const secondPair = await call('/pair', {});
+  assert.equal((await request(secondRoot + '/pair', guest.token, { code: secondPair.code })).status, 200, 'participant can pair their second active game');
+  const secondDisplay = await call('/pair/status', secondPair);
+  assert.equal((await request(secondRoot, secondDisplay.key, { delay: 10 }, 'PATCH')).status, 401, 'a paired display never inherits the participant or host permissions');
   assert.equal((await request(root + '/votes/' + guest.record.id, guest.token, { songs: [rows[0].id] }, 'PUT')).status, 200);
   assert.equal((await request(root + '/votes/' + guest.record.id, auth.token, { songs: [rows[1].id] }, 'PUT')).status, 200, 'host can edit guest');
   const renamed = await request('/api/hottest/me', guest.token, { name: '  Renamed guest  ' }, 'PATCH');
@@ -86,4 +98,7 @@ try {
   assert.ok(state.data.players.some(p => p.id === upgraded.record.id && p.songs.includes(rows[1].id)));
   assert.ok(!state.data.players.some(p => p.id === guest.record.id));
   console.log('API integration passed: membership, host permissions, vote validation, private data, pairing, deduplication, feedback and guest transfer.');
-} finally { await call(`/games/${game.game_code}`, undefined, 'DELETE').catch(() => {}); }
+} finally {
+  if (secondGame && secondHost) await request(`/api/hottest/games/${secondGame.game_code}`, secondHost.token, undefined, 'DELETE').catch(() => {});
+  await call(`/games/${game.game_code}`, undefined, 'DELETE').catch(() => {});
+}

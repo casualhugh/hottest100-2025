@@ -26,6 +26,8 @@ The holding page counts down to 23 January 2027 at midday AEST (UTC+10, or 02:00
 
 For an existing **Amplify Hosting** app that uses the console's Rewrites and redirects rules, `frontend/amplify-rewrites.json` is a reference rule to apply there. It is not automatically consumed by Vite. It rewrites extensionless app paths to `/index.html` with status 200, while leaving real file URLs alone. Keep any existing required domain redirects and check ordering. Do not rewrite `.json`, `.js`, `.wasm` or `.gz` requests to HTML.
 
+The repository-root `customHttp.yml` is the Amplify Hosting cache policy: `index.html` and the standalone connection check are not stored, `event-config.json` is revalidated, and Vite's content-fingerprinted `/assets/` files are immutable. Amplify requires this file at the repository root for a monorepo. After redeployment, inspect the response headers for `/`, a deep app link, `/index.html`, `/event-config.json` and a generated `/assets/...` URL. In particular, confirm that an extensionless SPA rewrite receives the HTML no-cache policy; if the existing Amplify app matches custom headers against the original request path instead of the rewrite target, mirror the HTML rule in the Amplify console for the SPA route patterns.
+
 For the newer **AWS Amplify** configuration that uses `amplify.jsonc`, the equivalent SPA setting is `"spa_fallback": "/index.html"`. Use the configuration supported by the service hosting this project; do not add a second competing fallback without checking the existing setup.
 
 The existing `staticwebapp.config.json` files are Azure Static Web Apps configuration, not Amplify configuration.

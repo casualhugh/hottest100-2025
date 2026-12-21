@@ -8,24 +8,45 @@ async function mockGame(page: Page, guest = false) {
   const record = { ...host, guest };
   const token = `test.${Buffer.from(JSON.stringify({ exp: 4070908800 })).toString('base64url')}.test`;
   await page.addInitScript(auth => localStorage.setItem('pocketbase_auth', JSON.stringify(auth)), { token, record });
-  const state = { removed: false, closed: false, delay: 30, songs: ['one'], name: host.name };
+  const state = {
+    removed: false, closed: false, delay: 30, songs: ['one'], name: host.name,
+    configFailures: 0, authRejected: false, identityFailures: 0,
+    games: [{ id: 'game', game_code: 'winter', owner: guest ? 'other-host' : host.id }],
+    pairableCodes: ['winter'], pairedCode: '', configAuthorization: [] as (string | undefined)[],
+  };
   await page.route('**/catalogue-2026.json', r => r.fulfill({ json: songs }));
   await page.route('**/event-config.json', r => r.fulfill({ json: event }));
   await page.route('**/*.m3u8', r => r.abort());
   await page.route('**/api/realtime*', r => r.abort());
   await page.route('**/api/hottest/**', async route => {
     const path = new URL(route.request().url()).pathname.replace('/api/hottest', '');
-    if (path === '/config') return route.fulfill({ json: { event, local: false } });
+    if (path === '/config') {
+      state.configAuthorization.push(route.request().headers().authorization);
+      if (state.configFailures-- > 0) return route.fulfill({ status: 503, json: { message: 'Temporarily unavailable.' } });
+      return route.fulfill({ json: { event, local: false } });
+    }
     if (path === '/me') {
+      if (state.authRejected) return route.fulfill({ status: 401, json: { message: 'Expired session.' } });
+      if (state.identityFailures-- > 0) return route.fulfill({ status: 503, json: { message: 'Try again.' } });
       if (route.request().method() === 'PATCH') state.name = route.request().postDataJSON().name.trim();
       return route.fulfill({ json: { ...record, name: state.name } });
     }
-    if (path === '/my-games') return route.fulfill({ json: state.removed || state.closed ? [] : [{ id: 'game', game_code: 'winter', owner: guest ? 'other-host' : host.id }] });
+    if (path === '/my-games') return route.fulfill({ json: state.removed || state.closed ? [] : state.games });
     if (path === '/history') return route.fulfill({ json: [] });
-    if (path === '/games/winter') {
+    const pairing = /^\/games\/([^/]+)\/pair$/.exec(path);
+    if (pairing) {
+      const code = decodeURIComponent(pairing[1]);
+      if (!state.pairableCodes.includes(code)) return route.fulfill({ status: 403, json: { message: 'Join this game before connecting a TV.' } });
+      state.pairedCode = code; return route.fulfill({ json: { success: true } });
+    }
+    const gameRequest = /^\/games\/([^/]+)$/.exec(path);
+    if (gameRequest) {
+      const code = decodeURIComponent(gameRequest[1]);
       if (state.closed) return route.fulfill({ status: 404, json: { message: 'Game closed.' } });
       if (state.removed) return route.fulfill({ status: 403, json: { message: 'You are no longer in this game.' } });
-      return route.fulfill({ json: { id: 'game', game_code: 'winter', event: 'event', owner: guest ? 'other-host' : host.id, delay: state.delay, players: [{ id: host.id, name: state.name, songs: state.songs }] } });
+      const summary = state.games.find(game => game.game_code === code);
+      if (!summary) return route.fulfill({ status: 404, json: { message: 'Game closed.' } });
+      return route.fulfill({ json: { id: summary.id, game_code: code, event: 'event', owner: summary.owner, delay: state.delay, players: [{ id: host.id, name: state.name, songs: state.songs }] } });
     }
     return route.fulfill({ status: 404, json: { message: 'Unexpected test request.' } });
   });
@@ -42,6 +63,81 @@ test('home offers the host a resume action and members their joined games', asyn
   await page.getByRole('button', { name: 'Rejoin game', exact: true }).click();
   await expect(page).toHaveURL(/\/game\/winter$/);
   await expect(page.getByRole('button', { name: 'Display settings' })).toBeVisible();
+});
+
+test('public availability retries after an outage without sending the saved session', async ({ page }) => {
+  const state = await mockGame(page); state.configFailures = 1;
+  await page.clock.install();
+  await page.goto('/');
+  await expect(page.getByText('The game server is unavailable. Reconnecting…')).toBeVisible();
+  expect(state.configAuthorization).toEqual([undefined]);
+  await page.clock.fastForward(5500);
+  await expect(page.getByRole('link', { name: 'Resume hosting' })).toBeVisible();
+  expect(state.configAuthorization).toEqual([undefined, undefined]);
+});
+
+test('a temporary identity failure preserves a valid saved guest session', async ({ page }) => {
+  const state = await mockGame(page, true); state.identityFailures = 1;
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Sign out Hugh' })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')!).record.id)).toBe('host');
+});
+
+test('a valid token repairs a corrupted stored identity record', async ({ page }) => {
+  await mockGame(page, true);
+  await page.addInitScript(() => {
+    const saved = JSON.parse(localStorage.getItem('pocketbase_auth')!);
+    localStorage.setItem('pocketbase_auth', JSON.stringify({ token: saved.token, record: 'damaged' }));
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Sign out Hugh' })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')!).record.id)).toBe('host');
+});
+
+test('an authentication rejection does not report the public backend as offline', async ({ page }) => {
+  const state = await mockGame(page); state.authRejected = true;
+  await page.goto('/');
+  await expect(page.getByLabel('Game code', { exact: true })).toBeVisible();
+  await expect(page.getByText('The game server is unavailable. Reconnecting…')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('pocketbase_auth'))).toBeNull();
+});
+
+for (const guest of [false, true]) {
+  test(`${guest ? 'a regular participant' : 'the host'} can confirm their only active game when pairing a TV`, async ({ page }) => {
+    const state = await mockGame(page, guest);
+    await page.goto('/connect?pair=ABCDEF');
+    await expect(page.locator('.pair-game-card')).toContainText(guest ? 'Joined' : 'Hosting');
+    await page.getByRole('button', { name: 'Connect TV to winter' }).click();
+    await expect(page).toHaveURL(/\/game\/winter$/);
+    expect(state.pairedCode).toBe('winter');
+  });
+}
+
+test('TV pairing lists multiple memberships with the current game first', async ({ page }) => {
+  const state = await mockGame(page);
+  state.games = [
+    { id: 'first', game_code: 'winter', owner: host.id },
+    { id: 'second', game_code: 'summer', owner: 'other-host' },
+  ];
+  state.pairableCodes = ['winter', 'summer'];
+  await page.addInitScript(() => localStorage.setItem('current-game:http://127.0.0.1:8090', 'summer'));
+  await page.goto('/connect?pair=ABCDEF');
+  const options = page.locator('.pair-game-option');
+  await expect(options).toHaveCount(2);
+  await expect(options.first()).toContainText('summer');
+  await expect(options.first()).toContainText('Currently viewing');
+  await expect(options.nth(1)).toContainText('Hosting');
+  await options.nth(1).click();
+  await page.getByRole('button', { name: 'Connect TV to winter' }).click();
+  expect(state.pairedCode).toBe('winter');
+});
+
+test('TV pairing retains manual game-code entry as a fallback', async ({ page }) => {
+  const state = await mockGame(page); state.games = [];
+  await page.goto('/connect?pair=ABCDEF');
+  await page.getByLabel('Game code', { exact: true }).fill('winter');
+  await page.getByRole('button', { name: 'Connect TV', exact: true }).click();
+  expect(state.pairedCode).toBe('winter');
 });
 
 test('a guest can find social sign-in from home or their party and return to that party', async ({ page }) => {
@@ -80,7 +176,7 @@ test('a failed name change keeps the current name and allows correction or cance
   await page.getByRole('button', { name: 'Change display name', exact: true }).click();
   await page.getByLabel('Display name', { exact: true }).fill('New name');
   await page.getByRole('button', { name: 'Save name', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Try again shortly');
+  await expect(page.locator('.error')).toContainText('Try again shortly');
   await expect(page.getByLabel('Display name', { exact: true })).toHaveValue('New name');
   expect(state.name).toBe('Hugh');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -131,7 +227,7 @@ test('a failed automatic join offers retry without looping requests', async ({ p
     return route.fulfill(joins === 1 ? { status: 503, json: { message: 'Temporary outage.' } } : { json: { game_code: 'winter', players: [{ id: host.id, songs: ['one'] }] } });
   });
   await page.goto('/join/winter');
-  await expect(page.getByRole('alert')).toContainText('Temporary outage');
+  await expect(page.locator('.error')).toContainText('Temporary outage');
   expect(joins).toBe(1);
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(page).toHaveURL(/\/game\/winter$/);
@@ -273,7 +369,7 @@ test('a pending guest transfer remains recoverable after a failed attempt', asyn
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Finish moving my votes' }).click();
-  await expect(page.getByRole('alert')).toContainText('Temporary outage');
+  await expect(page.locator('.error')).toContainText('Temporary outage');
   expect(await page.evaluate(() => localStorage.getItem('pending-guest-transfer:http://127.0.0.1:8090'))).toContain('guest-proof');
   await page.getByRole('button', { name: 'Finish moving my votes' }).click();
   await expect(page.getByRole('button', { name: 'Finish moving my votes' })).toHaveCount(0);

@@ -18,7 +18,7 @@ export function sourceRows(source, year) {
 }
 const columns = ['id', 'year', 'source_key', 'name', 'artist', 'game_rule'];
 export function toCsv(rows) { return '\uFEFF' + [columns, ...rows.map(r => columns.map(c => r[c] ?? ''))].map(r => r.map(v => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\r\n') + '\r\n'; }
-export function parseCsv(raw) {
+export function parseCsv(raw, { required = columns } = {}) {
   const rows = []; let row = [], cell = '', quote = false;
   raw = raw.replace(/^\uFEFF/, '');
   for (let i = 0; i < raw.length; i++) {
@@ -33,7 +33,7 @@ export function parseCsv(raw) {
   if (quote) throw new Error('Unclosed quoted CSV cell.');
   if (cell || row.length) { row.push(cell); rows.push(row); }
   const header = rows.shift() || [];
-  if (!columns.every(c => header.includes(c))) throw new Error('CSV needs columns: ' + columns.join(', '));
+  if (!required.every(c => header.includes(c))) throw new Error('CSV needs columns: ' + required.join(', '));
   return rows.map(r => Object.fromEntries(header.map((c, i) => [c, r[i] || ''])));
 }
 export function applyRules(rows, rules) {
