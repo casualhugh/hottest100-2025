@@ -12,6 +12,7 @@ import { APP_BASE_PATH, appUrl } from './deployment';
 import { isAppPath, launchedPreviewRedirect } from './routing';
 import LegalPage, { LegalLinks } from './LegalPages';
 import RuleSuggestions from './RuleSuggestions';
+import { canFullscreen, fullscreenElement, toggleFullscreen } from './browser-compat';
 import './game.css';
 
 const OcrImport = lazy(() => import('./OcrImport'));
@@ -391,6 +392,7 @@ function GameRadioSync({ game, onSaved }: { game: Game; onSaved: () => void }) {
 }
 function DisplaySettings({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const nativeModal = typeof document.createElement('dialog').showModal === 'function';
   const close = () => {
     // Blurring first commits the radio slider before the panel is hidden.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -402,25 +404,34 @@ function DisplaySettings({ open, onClose, children }: { open: boolean; onClose: 
       if (typeof element.showModal === 'function') element.showModal(); else element.setAttribute('open', '');
     } else if (typeof element.close === 'function') element.close(); else element.removeAttribute('open');
   }, [open]);
-  return <dialog ref={dialog} className="display-settings" aria-label="Display settings" onCancel={e => { e.preventDefault(); close(); }} onClick={e => {
+  return <>{open && !nativeModal && <div className="display-settings-backdrop" onClick={close} aria-hidden="true" />}<dialog ref={dialog} className="display-settings" role="dialog" aria-modal="true" aria-label="Display settings" onCancel={e => { e.preventDefault(); close(); }} onClick={e => {
     if (e.target !== e.currentTarget) return;
     const box = e.currentTarget.getBoundingClientRect();
     if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) close();
   }}>
     <div className="display-settings-heading"><button className="icon-button" aria-label="Close display settings" onClick={close}><X aria-hidden="true" /></button></div>
     {children}
-  </dialog>;
+  </dialog></>;
 }
 function RuleDisplay({ game, history, connected, error, controls = true, refreshGame }: { game?: Game; history: Play[]; connected: boolean; error?: string; controls?: boolean; refreshGame: () => void }) {
   const { event, user } = useApp(); const now = useClock(); const [rotation, setRotation] = useState(0);
   const [localDelay, setLocalDelay] = useState(() => Number(localStorage.getItem('standalone-delay') || 30));
   const [settings, setSettings] = useState(false);
   const [showGameCode, setShowGameCode] = useState(() => localStorage.getItem('hide-game-code') !== 'true');
-  const [fullscreen, setFullscreen] = useState(() => !!document.fullscreenElement);
+  const [fullscreen, setFullscreen] = useState(() => !!fullscreenElement());
+  const [fullscreenError, setFullscreenError] = useState(false);
+  const supportsFullscreen = canFullscreen();
   useEffect(() => {
-    const update = () => setFullscreen(!!document.fullscreenElement);
-    document.addEventListener('fullscreenchange', update);
-    return () => document.removeEventListener('fullscreenchange', update);
+    const update = () => { setFullscreen(!!fullscreenElement()); setFullscreenError(false); };
+    const failed = () => setFullscreenError(true);
+    const changes = ['fullscreenchange', 'webkitfullscreenchange'];
+    const errors = ['fullscreenerror', 'webkitfullscreenerror'];
+    changes.forEach(name => document.addEventListener(name, update));
+    errors.forEach(name => document.addEventListener(name, failed));
+    return () => {
+      changes.forEach(name => document.removeEventListener(name, update));
+      errors.forEach(name => document.removeEventListener(name, failed));
+    };
   }, []);
   const delay = game?.delay ?? localDelay; const play = visiblePlay(history, delay, now);
   const hits = playedIds(history, delay, now); const affected = game?.players.filter(p => p.songs.includes(play?.song || '')) || [];
@@ -439,14 +450,15 @@ function RuleDisplay({ game, history, connected, error, controls = true, refresh
       <div className="invite-text"><span className="eyebrow">Join the party</span><strong>{game.game_code}</strong></div>
     </> : <span>Hottest 100 The Game</span>}</div>
       <div className="display-buttons"><RadioButton compact />
-        <button className="icon-button" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title={fullscreen ? 'Exit full screen' : 'Full screen'} onClick={() => {
-          const action = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
-          void action?.catch(() => {});
-        }}>{fullscreen ? <Minimize aria-hidden="true" /> : <Expand aria-hidden="true" />}</button>
+        {supportsFullscreen && <button className="icon-button" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title={fullscreen ? 'Exit full screen' : 'Full screen'} onClick={() => {
+          setFullscreenError(false);
+          void toggleFullscreen().catch(() => setFullscreenError(true));
+        }}>{fullscreen ? <Minimize aria-hidden="true" /> : <Expand aria-hidden="true" />}</button>}
         <button className="icon-button" aria-label="Display settings" onClick={() => setSettings(v => !v)}><Settings aria-hidden="true" /></button></div>
     </header>
     {(!connected || error) && <div className="connection" role="status">Reconnecting to the game. Showing the last received update.{error && <span> {error}</span>}</div>}
     <RadioError />
+    {fullscreenError && <p className="audio-error" role="status">This browser could not enter or exit full screen. Try its own full-screen option if available.</p>}
     <DisplaySettings open={settings} onClose={() => setSettings(false)}>
       {game && controls && <Link className="button secondary" to={`/settings/${game.game_code}`}><Users aria-hidden="true" />{game.owner === user?.id ? 'Manage party' : 'Players & votes'}</Link>}
       {game && <button className="secondary" onClick={() => {
