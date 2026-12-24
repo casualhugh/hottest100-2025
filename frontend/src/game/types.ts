@@ -3,6 +3,6 @@ export interface EventConfig { id?: string; title: string; year: number; starts_
 export interface Player { id: string; name: string; songs: string[] }
 export interface Game { id: string; game_code: string; owner: string; event: string; delay: number; players: Player[] }
 export interface GameSummary { id: string; game_code: string; owner: string }
-export interface Identity { id: string; name: string; guest: boolean; collectionId: string; collectionName: string }
+export interface Identity { id: string; name: string; guest: boolean; collectionId: string; collectionName: string; rule_admin?: boolean }
 export interface Play { id: string; song: string; played_at: string; position: number; title: string; artist: string; rule: string }
 export interface Match { raw: string; song?: Song; candidates: Song[]; certain: boolean }

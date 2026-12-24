@@ -3,9 +3,7 @@
 set -euo pipefail
 umask 077
 domain=${1:?API hostname required}
-home_ip=${2:?Home IPv4 address required}
 [[ "$domain" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] || exit 2
-[[ "$home_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
 [ "$(uname -m)" = aarch64 ] || { echo 'This installer requires ARM64.'; exit 1; }
 [ -f /var/lib/hottest-bootstrap-complete ] || { echo 'EC2 bootstrap has not completed.'; exit 1; }
 exec 9>/run/hottest-deploy.lock
@@ -57,9 +55,7 @@ echo 'Applying migrations to /var/lib/pocketbase. No backups are configured.'
 runuser -u pocketbase -- env PB_ENCRYPTION_KEY="$PB_ENCRYPTION_KEY" GOMEMLIMIT=256MiB \
   "$release/pocketbase" migrate up --dir=/var/lib/pocketbase --hooksDir="$release/pb_hooks" \
   --migrationsDir="$release/pb_migrations" --encryptionEnv=PB_ENCRYPTION_KEY
-runuser -u pocketbase -- env PB_ENCRYPTION_KEY="$PB_ENCRYPTION_KEY" \
-  "$release/pocketbase" superuser ips "$home_ip" 127.0.0.1 ::1 \
-  --dir=/var/lib/pocketbase --encryptionEnv=PB_ENCRYPTION_KEY --automigrate=false
+# Keep the operator's PocketBase superuser IP settings across deployments.
 
 if [ ! -f /etc/pocketbase/admin-created ]; then
   echo 'Create your PocketBase administrator (credentials stay on the SSH connection).'

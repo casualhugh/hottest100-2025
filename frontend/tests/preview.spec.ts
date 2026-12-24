@@ -5,7 +5,7 @@ const event = { id: 'event', year: 2026, title: 'Hottest 100', enabled: true, ph
 const record = { id: 'host', name: 'Preview host', guest: false, collectionId: 'users', collectionName: 'users' };
 const token = `test.${Buffer.from(JSON.stringify({ exp: 4070908800 })).toString('base64url')}.test`;
 
-async function mockApp(page: Page) {
+async function mockApp(page: Page, ruleAdmin = false) {
   await page.addInitScript(auth => {
     localStorage.setItem('pocketbase_auth', JSON.stringify(auth));
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('Test clipboard refusal'); } } });
@@ -17,16 +17,31 @@ async function mockApp(page: Page) {
   await page.route('**/api/hottest/**', route => {
     const path = new URL(route.request().url()).pathname.replace('/api/hottest', '');
     if (path === '/config') return route.fulfill({ json: { event, local: false } });
-    if (path === '/me') return route.fulfill({ json: record });
+    if (path === '/me') return route.fulfill({ json: { ...record, rule_admin: ruleAdmin } });
+    if (path === '/admin/rules' && ruleAdmin) return route.fulfill({ json: { event: event.id, year: event.year, songs: [], suggestions: [] } });
     if (path === '/my-games' || path === '/history') return route.fulfill({ json: [] });
     if (path === '/games/winter') return route.fulfill({ json: { id: 'game', game_code: 'winter', owner: record.id, event: 'event', delay: 30, players: [{ id: record.id, name: record.name, songs: [] }] } });
     return route.fulfill({ status: 404, json: { message: 'Unexpected test request' } });
   });
 }
 
+test('rules editor follows the app route prefix', async ({ page }) => {
+  await mockApp(page, true);
+  const base = preview ? '/_' : '';
+  await page.goto(`${base}/`);
+  const editor = page.getByRole('link', { name: 'Edit game rules' });
+  await expect(editor).toHaveAttribute('href', `${base}/admin/rules`);
+  await editor.click();
+  await expect(page.getByText('0 / 0 complete · 0 left')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: /Edit game rules/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('href', base || '/');
+});
+
 test('preview root is a holding page without game API calls or radio', async ({ page }) => {
   test.skip(!preview, 'Run against a preview-mode server with TEST_APP_BASE_PATH=/_');
-  await page.clock.install({ time: new Date('2027-01-22T02:00:00Z') });
+  await page.clock.install({ time: new Date('2027-01-22T01:59:55Z') });
+  await page.clock.pauseAt(new Date('2027-01-22T02:00:00Z'));
   const requests: string[] = [];
   await page.route('**/api/**', route => { requests.push(route.request().url()); return route.abort(); });
   for (const path of ['/', '/game/winter', '/_other']) {
@@ -34,7 +49,7 @@ test('preview root is a holding page without game API calls or radio', async ({ 
     await expect(page.getByText('23 January 2027 · Midday AEST')).toBeVisible();
     await expect(page.locator('.countdown strong').first()).toHaveText('1');
     await expect(page.locator('time')).toHaveAttribute('datetime', '2027-01-23T12:00:00+10:00');
-    await expect(page.getByRole('link')).toHaveCount(1);
+    await expect(page.locator('a[href^="/_"]')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'How to play' })).toHaveAttribute('href', '/how-to-play');
     await expect(page.locator('audio')).toHaveCount(0);
     expect(requests).toEqual([]);

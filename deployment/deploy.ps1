@@ -5,8 +5,6 @@ param(
     [string]$KeyPath,
     [ValidatePattern('^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$')]
     [string]$Domain = 'api.hottest100game.com',
-    [Parameter(Mandatory = $true)]
-    [System.Net.IPAddress]$HomeIp,
     [switch]$PackageOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -15,9 +13,8 @@ if (-not $KeyPath) {
     $KeyPath = Join-Path $env:USERPROFILE '.ssh\hottest100-admin.pem'
     if (-not (Test-Path -LiteralPath $KeyPath)) { $KeyPath = Join-Path $repo 'hottest100-admin.pem' }
 }
-if ($InstanceIp.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork -or
-    $HomeIp.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) {
-    throw 'Use IPv4 addresses for InstanceIp and HomeIp.'
+if ($InstanceIp.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) {
+    throw 'Use an IPv4 address for InstanceIp.'
 }
 foreach ($command in @('tar', 'ssh', 'scp')) {
     if (-not (Get-Command $command -ErrorAction SilentlyContinue)) { throw "Missing command: $command" }
@@ -63,7 +60,7 @@ try {
     try {
         & scp @sshOptions $archive "${destination}:$remote/backend.tar.gz"
         if ($LASTEXITCODE -ne 0) { throw 'Upload failed.' }
-        $remoteCommand = "cd '$remote' && echo '$digest  backend.tar.gz' | sha256sum --check && tar -xzf backend.tar.gz && bash -n deployment/bootstrap.sh && bash -n deployment/prepare.sh && bash -n deployment/install.sh && sudo bash deployment/prepare.sh && sudo bash deployment/install.sh '$Domain' '$HomeIp'"
+        $remoteCommand = "cd '$remote' && echo '$digest  backend.tar.gz' | sha256sum --check && tar -xzf backend.tar.gz && bash -n deployment/bootstrap.sh && bash -n deployment/prepare.sh && bash -n deployment/install.sh && sudo bash deployment/prepare.sh && sudo bash deployment/install.sh '$Domain'"
         & ssh @sshOptions -t $destination $remoteCommand
         if ($LASTEXITCODE -ne 0) { throw 'Installation failed. Read the output above before retrying.' }
     }

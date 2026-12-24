@@ -48,11 +48,10 @@ PocketBase manages issuance and renewals using ports 80/443; port 8090 stays clo
 
 ## 3. Upload and start PocketBase
 
-From the repository root in PowerShell (replace `YOUR_ELASTIC_IP` and
-`YOUR_HOME_PUBLIC_IP` with your actual addresses):
+From the repository root in PowerShell, supply your EC2 Elastic IP:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deployment\deploy.ps1 -InstanceIp YOUR_ELASTIC_IP -HomeIp YOUR_HOME_PUBLIC_IP
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deployment\deploy.ps1 -InstanceIp YOUR_ELASTIC_IP
 ```
 
 This bypass applies only to that PowerShell process; it does not change your
@@ -78,8 +77,8 @@ to LF and the uploaded bundle is SHA256 checked before installation.
 
 The installer downloads **PocketBase 0.43.0 Linux ARM64**, verifies a pinned
 publisher checksum, creates a service account, migrates the intended annual
-database, restricts superusers to the supplied home IP and loopback, and starts
-PocketBase. It also installs a lightweight ten-second feed polling timer; the
+database, and starts PocketBase with the existing superuser IP settings. It
+also installs a lightweight ten-second feed polling timer; the
 event's `feed_enabled` setting still controls real feed processing.
 
 Then check:
@@ -165,9 +164,8 @@ Inspect the change set for replacements before executing it.
 
 Update the CloudFormation stack's **HomeIp** parameter to your new public IPv4
 address, keeping the existing template and other values. This changes the SSH rule.
-Then rerun `deploy.ps1 -InstanceIp YOUR_ELASTIC_IP -HomeIp YOUR_NEW_HOME_IP` to also
-update PocketBase's superuser allowlist. Supply the actual address, not a subnet.
-If you edit the security group directly instead, remember that a later stack
+Supply the actual address without a subnet suffix. The CloudFormation parameter
+only controls SSH access. If you edit the security group directly, a later stack
 update may overwrite that manual change.
 
 ## Security and operations
@@ -180,8 +178,8 @@ update may overwrite that manual change.
   ports. Code is root-owned; the service can write only its state and private tmp.
 - Settings secrets are encrypted with a locally generated key. This is not a
   backup: deleting this VM loses both the database and key.
-- Rate limits are enabled by the existing migrations. Superuser API access is
-  IP-restricted; enable superuser MFA after setting up a working SMTP provider.
+- Rate limits are enabled by the existing migrations. Manage superuser access
+  in PocketBase and enable superuser MFA after setting up a working SMTP provider.
 - Outbound TCP 80/443 is allowed for updates, OAuth, certificates and the feed.
   VPC-provided DNS/time services are reachable. The template also permits the
   selected `SmtpPort` outbound (465 by default). No inbound SMTP is permitted.
@@ -213,21 +211,6 @@ sudo journalctl -u hottest-security-update.service -n 30 --no-pager
 sudo systemctl restart pocketbase
 free -h
 df -h
-```
-
-For CLI superuser maintenance, stop the service, load the root-only environment,
-and use the same data directory/encryption key as the service. For example:
-
-```sh
-sudo systemctl stop hottest-feed.timer pocketbase
-sudo bash
-set -a
-source /etc/pocketbase/pocketbase.env
-set +a
-unset HOTTEST_LOCAL
-/opt/hottest100/current/pocketbase superuser ips YOUR_NEW_HOME_IP 127.0.0.1 ::1 --dir=/var/lib/pocketbase --encryptionEnv=PB_ENCRYPTION_KEY --automigrate=false
-exit
-sudo systemctl start pocketbase hottest-feed.timer
 ```
 
 ## Song rule suggestions
@@ -264,7 +247,7 @@ that record so it cannot point at an address reassigned to somebody else.
 The Windows packaging path can be exercised without any network mutations:
 
 ```powershell
-.\deployment\deploy.ps1 -InstanceIp 192.0.2.1 -HomeIp 203.0.113.10 -PackageOnly
+.\deployment\deploy.ps1 -InstanceIp 192.0.2.1 -PackageOnly
 ```
 
 This does not establish that CloudFormation or systemd works in your account.

@@ -89,7 +89,8 @@ test('guest joins without votes, saves partial votes, and TV pairing stays read-
     await expect(page.getByRole('status')).toContainText('1 votes saved');
     await page.reload(); await expect(page.locator('.vote-list')).toContainText(catalogue[0].name);
     await page.getByRole('link', { name: 'Back to party', exact: true }).click();
-    await page.getByRole('link', { name: 'Back to rules', exact: false }).click();
+    await page.getByRole('link', { name: 'Back to game', exact: true }).click();
+    await expect(page.locator('.rule-fit p')).toBeVisible();
     const fit = await page.locator('.rule-fit').evaluate(el => ({ area: el.clientHeight, content: el.querySelector('p')!.scrollHeight, width: document.documentElement.scrollWidth, viewport: innerWidth }));
     expect(fit.content).toBeLessThanOrEqual(fit.area + 2); expect(fit.width).toBeLessThanOrEqual(fit.viewport);
     await page.screenshot({ path: '../test-results/phone-game.png' });
@@ -100,6 +101,7 @@ test('guest joins without votes, saves partial votes, and TV pairing stays read-
     await expect(tv.locator('.rule-fit')).toBeVisible();
     await expect(tv.locator('.invite-text')).toContainText(game.game_code);
     await tv.getByRole('button', { name: 'Display settings' }).click();
+    await expect(tv.getByRole('link', { name: 'Manage party', exact: true })).toHaveCount(0);
     await tv.getByRole('button', { name: 'Hide game code', exact: true }).click();
     await expect(tv.locator('.invite-text')).toHaveCount(0);
     await expect(tv.locator('.display-qr')).toHaveCount(0);

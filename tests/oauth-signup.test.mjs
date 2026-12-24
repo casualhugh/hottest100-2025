@@ -82,10 +82,10 @@ routerAdd("GET", "/__test/mail/{email}", e => e.json(200, { html: $app.store().g
     assert.equal(lockedSignup.status, 403, 'previous locked creation rule reproduces the sign-in failure');
     assert.equal(lockedSignup.data.message, 'Only superusers can perform this action.');
     await setRule(collection.createRule);
-    const raw = { email: 'forged@example.com', password: 'long-test-password', passwordConfirm: 'long-test-password', name: 'Forged signup', guest: false };
+    const raw = { email: 'forged@example.com', password: 'long-test-password', passwordConfirm: 'long-test-password', name: 'Forged signup', guest: false, rule_admin: true };
     assert.equal((await request('/api/collections/users/records', raw)).status, 400, 'anonymous direct signup is blocked');
     assert.equal((await request('/api/collections/users/records', { ...raw, context: 'oauth2' }, undefined, { 'X-Context': 'oauth2' })).status, 400, 'callers cannot spoof OAuth context');
-    const first = await request('/api/collections/users/auth-with-oauth2', credentials);
+    const first = await request('/api/collections/users/auth-with-oauth2', { ...credentials, createData: { rule_admin: true } });
     assert.equal(first.status, 200, 'first OAuth signup succeeds: ' + JSON.stringify(first.data.message || first.data.data || {}));
     assert.equal(first.data.record.email, 'oauth-test@example.com');
     assert(!('guest' in first.data.record), 'internal guest flag remains hidden in records API responses');
@@ -97,9 +97,18 @@ routerAdd("GET", "/__test/mail/{email}", e => e.json(200, { html: $app.store().g
     assert.equal(me.status, 200);
     assert.equal(me.data.id, first.data.record.id);
     assert.equal(me.data.guest, false, 'OAuth signup creates a signed-in account, not a guest');
+    assert.equal(me.data.rule_admin, false, 'OAuth createData cannot grant the editor role');
+    assert(!('rule_admin' in first.data.record), 'editor role remains hidden in regular auth responses');
     assert.equal((await request('/api/collections/users/records', undefined, first.data.token)).status, 403, 'OAuth signup does not open user listings');
     const hosted = await request('/api/hottest/games', {}, first.data.token);
     assert.equal(hosted.status, 200, 'OAuth account can host a game');
+    const promote = async (endpoint, token) => (await fetch(url + endpoint, {
+      method: 'PATCH', headers: { Authorization: token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rule_admin: true }),
+    })).status;
+    assert.equal(await promote('/api/hottest/me', first.data.token), 400, 'profile allowlist protects rule role');
+    assert.equal(await promote('/api/collections/users/records/' + me.data.id, first.data.token), 403, 'users cannot update their role directly');
+    assert.equal((await request('/api/hottest/admin/rules', undefined, first.data.token)).status, 403, 'party hosting does not grant editor access');
     assert(providerRequests.includes('/token') && providerRequests.includes('/userinfo'), 'real OAuth token/userinfo path exercised');
 
     const methods = await request('/api/collections/users/auth-methods');
@@ -118,7 +127,7 @@ routerAdd("GET", "/__test/mail/{email}", e => e.json(200, { html: $app.store().g
       }
       assert.fail('temporary mail capture received an email');
     };
-    const otpRequest = await request('/api/collections/users/request-otp', { email: 'new-code@example.com', guest: false, verified: true, name: 'Untrusted name' });
+    const otpRequest = await request('/api/collections/users/request-otp', { email: 'new-code@example.com', guest: false, verified: true, name: 'Untrusted name', rule_admin: true });
     assert.equal(otpRequest.status, 200, 'new email can request a code');
     assert(!otpRequest.data.token && !otpRequest.data.record, 'requesting a code grants no session or account details');
     const code = await getCode('new-code@example.com');
@@ -133,9 +142,11 @@ routerAdd("GET", "/__test/mail/{email}", e => e.json(200, { html: $app.store().g
     assert.equal((await request('/api/collections/users/auth-with-otp', { otpId: otpRequest.data.otpId, password: code })).status, 400, 'used code cannot be replayed');
     const emailMe = await request('/api/hottest/me', undefined, emailAuth.data.token);
     assert.equal(emailMe.data.guest, false);
+    assert.equal(emailMe.data.rule_admin, false, 'email signup cannot grant the editor role');
     const emailGame = await request('/api/hottest/games', {}, emailAuth.data.token);
     assert.equal(emailGame.status, 200, 'verified email account can host');
-    const guest = await request('/api/hottest/guest', { name: 'Code flow guest' });
+    const guest = await request('/api/hottest/guest', { name: 'Code flow guest', rule_admin: true });
+    assert.equal(guest.data.record.rule_admin, false, 'guest signup cannot grant the editor role');
     assert.equal(guest.status, 200);
     assert.equal((await request(`/api/hottest/games/${emailGame.data.game_code}/join`, {}, guest.data.token)).status, 200);
     assert.equal((await request('/api/hottest/transfer', { guest_token: guest.data.token }, first.data.token)).status, 200, 'existing guest proof can transfer participation into a signed-in account');

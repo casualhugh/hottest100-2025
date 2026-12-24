@@ -57,6 +57,9 @@ export default function OcrImport({ onText, onBusyChange, onManual }: { onText: 
   }
   return <section className="import-panel">
     <h3>Import a vote image</h3><p className="muted">Your image stays on this device. Recognition may take a little while on phones.</p>
+    <p className="muted">
+      Tip: When sharing your votes, choose the <strong>Feed</strong> option instead of <strong>TikTok</strong>. Its cleaner background works better with text recognition.
+    </p>
     <label className="file-input">Choose screenshot<input disabled={busy} type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { void select(e.target.files?.[0]); e.target.value = ''; }} /></label>
     {url && <><div className="crop-preview"><img src={url} alt="Selected vote screenshot" /><div style={{ top: `${top}%`, height: `${bottom - top}%` }} /></div>
       <label>Crop top: {top}%<input disabled={busy} type="range" min="0" max={bottom - 5} value={top} onChange={e => setTop(Number(e.target.value))} /></label>

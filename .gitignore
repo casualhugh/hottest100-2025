@@ -26,8 +26,10 @@ frontend/audit-local.json
 /with_rules.csv
 /data/
 /frontend/public/catalogue-*.json
+/frontend/public/rules-wordnet-3.1.json
 /tests/fixtures/*.png
-
+shortlist.csv
+shortlist.html
 # Downloaded executables, archives and database artifacts.
 *.exe
 *.zip

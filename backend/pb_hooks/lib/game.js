@@ -16,7 +16,7 @@ module.exports = {
   member(game, auth) { return !!auth && (game.getString("owner") === auth.id || game.getStringSlice("players").includes(auth.id)); },
   owner(game, auth) { if (!auth || game.getString("owner") !== auth.id) throw new ForbiddenError("Only the host can do that."); },
   user(name, guest) { const user = new Record($app.findCollectionByNameOrId("users")); user.set("name", name); user.set("guest", guest); user.setRandomPassword(); $app.save(user); return user; },
-  identity(user) { return { id: user.id, name: user.getString("name"), guest: user.getBool("guest"), collectionId: user.collection().id, collectionName: "users" }; },
+  identity(user) { return { id: user.id, name: user.getString("name"), guest: user.getBool("guest"), rule_admin: !user.getBool("guest") && user.getBool("rule_admin"), collectionId: user.collection().id, collectionName: "users" }; },
   active() { const event = this.event(); if (!event.getBool("enabled")) throw new ForbiddenError("The game is unavailable."); return event; },
   state(game) {
     const players = game.getStringSlice("players").map(id => {

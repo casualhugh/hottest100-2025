@@ -81,6 +81,8 @@ export function usePoll<T>(key: string, loader: (signal?: AbortSignal) => Promis
 export function useIdentity() {
   const [user, setUser] = useState<Identity | undefined>(() => pb.authStore.isValid ? identityFromAuthStore(pb.authStore.model) : undefined);
   const [ready, setReady] = useState(false);
+  const [adminId, setAdminId] = useState<string>();
+  const forgetRuleAccess = useCallback(() => setAdminId(undefined), []);
   const updateIdentity = useCallback((identity: Identity) => {
     pb.authStore.save(pb.authStore.token, identity);
     setUser(identity);
@@ -90,15 +92,16 @@ export function useIdentity() {
     let revision = 0;
     const load = () => {
       const current = ++revision;
-      if (!pb.authStore.isValid) { if (live) { setUser(undefined); setReady(true); } return; }
+      if (!pb.authStore.isValid) { if (live) { setUser(undefined); setAdminId(undefined); setReady(true); } return; }
       const stored = identityFromAuthStore(pb.authStore.model);
       if (live && stored) setUser(stored);
+      if (live) setAdminId(previous => previous === stored?.id ? previous : undefined);
       if (live) setReady(false);
       api<Identity>('/me').then(u => {
         if (!live || current !== revision) return;
         const saved = identityFromAuthStore(pb.authStore.model);
         if (!saved) { pb.authStore.save(pb.authStore.token, u); return; }
-        setUser(u); setReady(true);
+        setUser(u); setAdminId(u.rule_admin === true && !u.guest ? u.id : undefined); setReady(true);
       }).catch(e => {
         if (live && current === revision) { if (e instanceof ApiError && e.status === 401) pb.authStore.clear(); else setReady(true); }
       });
@@ -113,7 +116,7 @@ export function useIdentity() {
     }, 30 * 60000);
     return () => { live = false; unsubscribe(); clearInterval(timer); };
   }, []);
-  return { user, ready, updateIdentity };
+  return { user, ready, updateIdentity, canEditRules: !!user && user.id === adminId, forgetRuleAccess };
 }
 export function useEvent() {
   const fallback = usePoll<EventConfig>('static-event', signal => requestJson('/event-config.json', { signal }), 300000);

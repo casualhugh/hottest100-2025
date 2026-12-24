@@ -21,7 +21,7 @@ routerAdd("POST", "/api/hottest/guest", (e) => {
 }, $apis.bodyLimit(4096));
 routerAdd("GET", "/api/hottest/me", (e) => {
   const g = require(`${__hooks}/lib/game.js`);
-  return e.json(200, g.identity(e.auth));
+  return e.json(200, g.identity($app.findRecordById("users", e.auth.id)));
 }, $apis.requireAuth("users"));
 routerAdd("PATCH", "/api/hottest/me", (e) => {
   const g = require(`${__hooks}/lib/game.js`); const body = g.body(e);

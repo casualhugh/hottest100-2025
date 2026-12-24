@@ -6,11 +6,14 @@ if ($os.getenv("HOTTEST_LOCAL") === "1") {
   }, $apis.bodyLimit(4096));
   routerAdd("POST", "/api/hottest/local/catalogue", (e) => {
     if (e.auth.getBool("guest")) throw new ForbiddenError();
-    const rows = e.requestInfo().body.songs;
+    const { songs: rows, overwrite_rules: overwrite } = e.requestInfo().body;
     if (!Array.isArray(rows) || rows.length > 100) throw new BadRequestError("Use batches of up to 100 songs.");
     $app.runInTransaction(app => { for (const row of rows) {
       let r; try { r = app.findRecordById("songs", row.id); } catch (_) { r = new Record(app.findCollectionByNameOrId("songs")); }
-      r.load(row); app.save(r);
+      const { game_rule, ...metadata } = row;
+      if (!r.isNew() && r.getInt("year") !== row.year) throw new BadRequestError("Song belongs to a different year.");
+      if (r.isNew() || overwrite === true) r.set("game_rule", game_rule || "");
+      r.load(metadata); app.save(r);
     } }); return e.json(200, { count: rows.length });
   }, $apis.requireAuth("users"), $apis.bodyLimit(262144));
   routerAdd("POST", "/api/hottest/local/simulate", (e) => {

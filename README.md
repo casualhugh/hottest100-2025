@@ -56,6 +56,7 @@ npm run lint
 npm run build
 npm run test:api
 npm run test:oauth
+npm run test:suggestions
 npm run test:e2e
 ```
 
@@ -69,20 +70,42 @@ Dev and build commands prepare same-origin OCR workers, WASM and English assets 
 
 For AI-assisted authoring and review, see [Rule Studio](rule-studio/README.md). Start it with `node rule-studio/server.mjs` and open http://127.0.0.1:8787. Choose OpenRouter for hosted model trials or Ollama for local inference. The editor keeps its own local SQLite review history and exports approved-only CSVs without publishing.
 
-Run commands from the repository root. The editable source for this year is `data/rules-2026.csv`.
+Run commands from the repository root. `data/rules-2026.csv` is the optional file-based rule source for the initial catalogue import. Once imported, PocketBase holds the rules used by the game.
 
-Catalogue sources, rules CSVs, import payloads and generated public catalogues are deliberately excluded from git. After a fresh clone, transfer the source JSON and rules CSV separately, then generate the catalogue before seeding or browser tests. The frontend uses `frontend/public/catalogue-YEAR.json` when included in the build; otherwise it loads that year's public songs from PocketBase. Import the catalogue into the live `songs` collection before players enter votes. From your allowed home IP, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\utils\import-catalogue.ps1 -Apply` and enter your PocketBase superuser credentials when prompted. Omit `-Apply` for a preview without signing in. Credentials are not saved to disk.
+Catalogue sources, rules CSVs, import payloads and generated public catalogues are deliberately excluded from git. After a fresh clone, transfer the source JSON and rules CSV separately, then generate the catalogue before seeding or browser tests. The frontend uses `frontend/public/catalogue-YEAR.json` when included in the build; otherwise it loads that year's public songs from PocketBase. Import the catalogue into the live `songs` collection before players enter votes. Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\utils\import-catalogue.ps1 -Apply` and enter your PocketBase superuser credentials when prompted. Omit `-Apply` for a preview without signing in. Credentials are not saved to disk.
 
 ```powershell
 # Create a new CSV; refuses to overwrite an existing file.
 node utils/catalogue.mjs export 2026-list.json 2026 data/rules-2026.csv
-# After editing rules, regenerate both frontend and backend data.
+# Build vote metadata and the import payload.
 node utils/catalogue.mjs build 2026-list.json 2026 data/rules-2026.csv
 ```
 
 The supplied catalogue has 997 tracks, including 30 without Spotify IDs. Fallback IDs derive from title and artist. CSV supports Unicode, quotes and multiline rules. Empty rules remain valid drafts and are counted during generation. Keep IDs and year columns intact when editing.
 
-`node utils/seed-local.mjs` imports into rehearsal. For an operator import, set `PB_URL` and `PB_ADMIN_TOKEN` in the current shell, then run `node utils/import-catalogue.mjs data/import-2026.json` to preview. Add `--apply` only for the intended fresh annual database. This creates or updates records by stable ID, including rule changes.
+`node utils/seed-local.mjs` imports into rehearsal. For an operator import, set `PB_URL` and `PB_ADMIN_TOKEN` in the current shell, then run `node utils/import-catalogue.mjs data/import-2026.json` to preview. Add `--apply` to create or update songs by stable ID. Existing PocketBase rules are preserved by default, even when the file contains a different or blank rule. New songs can take their initial rule from the file.
+
+When an intentional replacement from CSV is needed, use the PowerShell wrapper with `-OverwriteRules` for an authenticated preview of changed, replaced, and cleared rules. Add `-Apply` and type the prompted confirmation to proceed. The Node operator script uses `--overwrite-rules` for the same preview and `--apply --overwrite-rules` to write. Back up first. To reset rules using a file in a disposable local rehearsal, run `node utils/seed-local.mjs --overwrite-rules`.
+
+## Mobile rules editor
+
+Once your account has access, sign in normally and follow **Edit game rules** on Home. The direct route is `/admin/rules` or `/_/admin/rules` in preview mode.
+
+- Search by title, artist, alias, or rule. **Now playing** follows the standalone game's radio delay for this browser. Use it to open the current catalogue song during a live countdown.
+- Each save goes straight to PocketBase. Live corrections can appear on the next history poll. Save a rule before using **Find similar**, then toggle the search terms and copy to one matching song at a time. Check each proposed match against the song title and artist.
+- Pending public suggestions appear inside their song's editor. **Accept** uses the submitted text and changes the suggestion status in the same save. **Undo** restores the last successful change, including a suggestion's status.
+- The last acknowledged change can be undone from the same browser and account, including after reload. An open, unsaved draft stays in the page only. If a write conflicts, reload the saved rule to review it before retrying.
+
+The build generates an English lexical index from **Princeton WordNet 3.1**, pinned via `wordnet-db`. The generated asset includes the [Princeton license and disclaimer](https://wordnet.princeton.edu/license-and-commercial-use). Related search also uses the app's Australian vocabulary and party concepts. The index is fetched only when Related search is opened.
+
+### Provision and deploy
+
+1. Rehearse on loopback and take and verify a PocketBase backup before the live rollout. Deploy the backend through the [existing EC2 workflow](deployment/README.md). Migration `1796688000_rule_editor.js` adds a hidden `users.rule_admin` flag. Existing accounts start with it off.
+2. Build and publish the React frontend through the existing Amplify workflow, with the intended API URL and route prefix. Ensure the SPA rewrite serves the editor route and the actual JSON is served for `/rules-wordnet-3.1.json`.
+3. Sign in with your normal Google or email-code game account. In the PocketBase superuser dashboard, open **Collections → users**, find that existing account by email and confirm the record ID. Edit that record and set `rule_admin` to true. Reload the app to pick up the grant. Unset the flag to revoke access.
+4. On your phone, open an existing rule, type with the keyboard open, and check that Save and Cancel remain reachable. Verify the table and related results with a couple of your own search terms. Use local rehearsal for a live-play test or a rule you plan to Undo.
+
+For a manual local rehearsal, use **Use local rehearsal host** and grant the role on that specific `Local host` record in the local dashboard. If several local hosts have the same name, the signed-in app's browser console can show the exact ID with `JSON.parse(localStorage.getItem('pocketbase_auth')).record.id`. Refresh the same session after granting access.
 
 ## Deployment preparation
 

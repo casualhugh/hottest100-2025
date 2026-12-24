@@ -14,7 +14,9 @@ for (const asset of [...assets, '/event-config.json', '/ocr/worker.min.js', '/oc
   await access(resolve(dist, `.${asset}`));
 }
 JSON.parse(await readFile(resolve(dist, 'event-config.json'), 'utf8'));
-console.log(`Verified ${base} build, indexing mode, application assets and local OCR assets.`);
+const lexicon = JSON.parse(await readFile(resolve(dist, 'rules-wordnet-3.1.json'), 'utf8'));
+assert.ok(lexicon.license.includes('WordNet 3.1 Copyright') && lexicon.index.freeze, 'Missing WordNet index or attribution');
+console.log(`Verified ${base} build, indexing mode, application assets, local OCR assets and WordNet index.`);
 // The song catalogue is deliberately provided separately, never committed to Git.
 const event = JSON.parse(await readFile(resolve(dist, 'event-config.json'), 'utf8'));
 try {

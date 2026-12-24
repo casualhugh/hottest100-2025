@@ -15,6 +15,7 @@ import RuleSuggestions from './RuleSuggestions';
 import './game.css';
 
 const OcrImport = lazy(() => import('./OcrImport'));
+const RulesEditor = lazy(() => import('./admin/RulesEditor'));
 type AppState = ReturnType<typeof useEvent> & ReturnType<typeof useIdentity> & { catalogue: Song[]; catalogueError: string; transfer: ReturnType<typeof useGuestTransfer>; radio: ReturnType<typeof useLiveHlsAudio> };
 const Context = createContext<AppState | null>(null);
 function useApp() { const c = useContext(Context); if (!c) throw new Error('Missing app context.'); return c; }
@@ -105,7 +106,7 @@ function EventMessage({ event }: { event: EventConfig }) {
   </div><p>{new Date(event.starts_at).toLocaleString('en-AU', { dateStyle: 'full', timeStyle: 'short' })}</p></div>;
 }
 function Home() {
-  const { event, online, user, catalogue, catalogueError } = useApp(); const [code, setCode] = useState('');
+  const { event, online, user, canEditRules, catalogue, catalogueError } = useApp(); const [code, setCode] = useState('');
   const [gamesOpen, setGamesOpen] = useState(false);
   const location = useLocation();
   const memberships = usePoll<GameSummary[]>(user ? `my-games:${user.id}` : '', signal => api('/my-games', undefined, 'GET', signal), 15000);
@@ -142,10 +143,22 @@ function Home() {
         <SignOutButton compact />
       </div>
       <Link className="subtle" to="/how-to-play">How to play</Link>
+      {canEditRules && <Link className="subtle" to="/admin/rules">Edit game rules</Link>}
       {canPlay && <Link className="subtle" to="/pair">TV mode</Link>}
     </nav>
     <LegalLinks />
   </main>;
+}
+function AdminRulesRoute() {
+  const { user, ready, canEditRules, forgetRuleAccess, event } = useApp();
+  if (canEditRules && user) {
+    return <Suspense fallback={<main className="panel" role="status">Loading rules editor…</main>}>
+      <RulesEditor key={user.id} userId={user.id} eventConfig={event} onDenied={forgetRuleAccess} />
+    </Suspense>;
+  }
+  if (!ready) return <main className="panel" role="status">Checking access…</main>;
+  if (!user || user.guest) return <Navigate to="/login?next=%2Fadmin%2Frules" replace />;
+  return <Navigate to="/" state={{ notice: 'This account does not have access to edit game rules.' }} replace />;
 }
 function HowToPlay() {
   const location = useLocation();
@@ -683,6 +696,7 @@ function AppContent() {
     <audio ref={radio.audioRef} aria-label="triple j live radio" />
     <TransferRecovery />
     <Routes><Route path="/" element={<Home />} /><Route path="/how-to-play" element={<HowToPlay />} /><Route path="/login" element={<SignIn />} /><Route path="/new" element={<NewGame />} />
+      <Route path="/admin/rules" element={<AdminRulesRoute />} />
       <Route path="/join/:code" element={<Join />} /><Route path="/name/:code" element={<Join />} /><Route path="/play" element={<GamePage standalone />} />
       <Route path="/game/:code" element={<GamePage />} /><Route path="/display/:code" element={<GamePage display />} /><Route path="/pair" element={<PairScreen />} /><Route path="/connect" element={<ConnectTV />} />
       <Route path="/control/:code" element={<Control />} /><Route path="/settings/:code" element={<Control />} /><Route path="/manage/:code" element={<Control />} />

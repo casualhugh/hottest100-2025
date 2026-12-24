@@ -372,6 +372,6 @@ test('a pending guest transfer remains recoverable after a failed attempt', asyn
   await expect(page.locator('.error')).toContainText('Temporary outage');
   expect(await page.evaluate(() => localStorage.getItem('pending-guest-transfer:http://127.0.0.1:8090'))).toContain('guest-proof');
   await page.getByRole('button', { name: 'Finish moving my votes' }).click();
-  await expect(page.getByRole('button', { name: 'Finish moving my votes' })).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'Guest vote recovery' })).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('pending-guest-transfer:http://127.0.0.1:8090'))).toBeNull();
 });
