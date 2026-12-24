@@ -70,7 +70,12 @@ test('public suggestions validate official songs, stay private, respect closure 
     const song = (await request('/api/collections/songs/records', { name: 'Official song', artist: 'Artist', year: event.year, source_key: 'test', game_rule: 'Original rule' }, token)).data;
     const oldSong = (await request('/api/collections/songs/records', { name: 'Old song', artist: 'Artist', year: event.year - 1, source_key: 'old-test' }, token)).data;
     const endpoint = '/api/hottest/rule-suggestions';
-    assert.equal((await request(endpoint)).data.open, true);
+    const storedEvent = (await request('/api/hottest/config')).data.event;
+    assert.match(storedEvent.starts_at, /^\d{4}-\d{2}-\d{2} /, 'PocketBase returns its stored space-separated date');
+    const suggestionState = (await request(endpoint)).data;
+    assert.equal(suggestionState.open, true);
+    assert.equal(Date.parse(suggestionState.closes_at), Date.parse(future) - 7 * 86400000,
+      'PocketBase runtime parses the stored event date when calculating the deadline');
     assert.equal((await request(endpoint, { song: 'missing', rule: 'A rule' })).status, 400);
     assert.equal((await request(endpoint, { song: oldSong.id, rule: 'A rule' })).status, 400);
     for (const rule of ['', '   ', 'x'.repeat(501), 123]) assert.equal((await request(endpoint, { song: song.id, rule })).status, 400);

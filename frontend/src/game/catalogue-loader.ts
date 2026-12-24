@@ -1,12 +1,17 @@
 import { ApiError, requestJson } from './request.ts';
 import type { Song } from './types';
 
-export async function loadCatalogue(year: number, apiUrl: string, signal?: AbortSignal): Promise<Song[]> {
-  try {
-    const songs = await requestJson<Song[]>(`/catalogue-${year}.json`, { signal });
-    if (Array.isArray(songs) && songs.length) return songs;
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 404) throw error;
+const builtInCatalogueYears = typeof __STATIC_CATALOGUE_YEARS__ === 'undefined' ? undefined : __STATIC_CATALOGUE_YEARS__;
+
+export async function loadCatalogue(year: number, apiUrl: string, signal?: AbortSignal,
+  staticCatalogueYears: readonly number[] | undefined = builtInCatalogueYears): Promise<Song[]> {
+  if (!staticCatalogueYears || staticCatalogueYears.includes(year)) {
+    try {
+      const songs = await requestJson<Song[]>(`/catalogue-${year}.json`, { signal });
+      if (Array.isArray(songs) && songs.length) return songs;
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) throw error;
+    }
   }
   // Git-based deployments may omit the separately generated static catalogue.
   // Songs are public in PocketBase; no admin token is needed here.

@@ -15,9 +15,10 @@ test('event phases have exact time boundaries and honour maintenance', () => {
 });
 test('delay selects prior song and hit totals from the same clock on refresh', () => {
   const now = Date.parse(event.starts_at) + 90000;
-  const history = [{ id: 'new', song: 'b', position: 99, played_at: new Date(now - 10000).toISOString() }, { id: 'old', song: 'a', position: 100, played_at: new Date(now - 60000).toISOString() }];
+  const history = [{ id: 'new', song: 'b', position: 99, played_at: new Date(now - 10000).toISOString() }, { id: 'old', song: 'a', position: 100, played_at: new Date(now - 60000).toISOString() }, { id: 'warmup', song: 'c', position: 0, played_at: new Date(now - 70000).toISOString() }];
   assert.equal(visiblePlay(history, 30, now).id, 'old');
   assert.deepEqual([...playedIds(history, 30, now)], ['a']);
+  assert.equal(playedIds(history, 0, now).has('c'), false, 'warm-up plays never count as votes');
   assert.equal(visiblePlay(history, 0, now).id, 'new');
   assert.equal(visiblePlay(history, 120, now), undefined);
 });

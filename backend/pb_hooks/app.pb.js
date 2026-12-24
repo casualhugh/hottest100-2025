@@ -8,9 +8,9 @@ routerAdd("GET", "/api/hottest/history", (e) => {
   const g = require(`${__hooks}/lib/game.js`); const event = g.event();
   const local = $os.getenv("HOTTEST_LOCAL") === "1";
   const upcoming = !local && Date.now() < Date.parse(event.getString("starts_at"));
-  // Include the previous track for listeners using a radio delay. Keep warm-up plays out of live history.
+  // Keep recent station history available before the start. Warm-up plays stay out of live history.
   const window = local || upcoming ? "" : " && played_at >= {:start} && played_at < {:end}";
-  const records = $app.findRecordsByFilter("played", "event = {:e} && session = {:s}" + window, "-played_at", upcoming ? 2 : 250, 0,
+  const records = $app.findRecordsByFilter("played", "event = {:e} && session = {:s}" + window, "-played_at", 250, 0,
     { e: event.id, s: event.getString("session"), start: event.getString("starts_at"), end: event.getString("ends_at") });
   return e.json(200, records.map(r => {
     let song = null; try { song = $app.findRecordById("songs", r.getString("song")); } catch (_) {}

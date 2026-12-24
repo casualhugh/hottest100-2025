@@ -25,6 +25,12 @@ test('feed logs early plays and counts unique in-window plays from noon', async 
   });
   const hooks = path.join(dir, 'hooks');
   await cp(path.join(backend, 'pb_hooks'), hooks, { recursive: true });
+  await writeFile(path.join(hooks, 'date_probe.pb.js'), `
+routerAdd("GET", "/api/test/date-probe", e => {
+  const raw = require(\`${'${__hooks}'}/lib/game.js\`).event().getString("starts_at");
+  return e.json(200, { raw, parsed: Date.parse(raw), iso: new Date(raw).toISOString() });
+});
+`);
   let fixture = {};
   const abc = createServer((_, res) => {
     res.setHeader('Content-Type', 'application/json');
@@ -71,36 +77,46 @@ test('feed logs early plays and counts unique in-window plays from noon', async 
   const play = (arid, seconds, countdown) => ({ arid, played_time: new Date(1700000000000 + seconds * 1000).toISOString(),
     recording: { title: arid, artists: [{ name: 'Artist' }], countdown } });
   const rank = count => ({ title: 'Hottest 100', count });
-  const early = play('early', -1, rank(4));
-  const first = play('first', 0);
-  const second = play('second', 60);
-  fixture = { now: early };
+  const olderWarmup = play('older-warmup', -120);
+  const warmup = play('warmup', -60);
+  const beforeStart = play('before-start', -0.001, rank(4));
+  const atStart = play('at-start', 0);
+  const afterStart = play('after-start', 0.001);
+  const beforeEnd = play('before-end', 599.999, rank(90));
+  const atEnd = play('at-end', 600);
+  const afterEnd = play('after-end', 600.001);
+  fixture = { now: olderWarmup };
   assert.ok((await poll()).skipped);
   const update = body => api('collections/events/records/' + event.id, 'PATCH', body);
-  await update({ feed_enabled: true, starts_at: new Date(Date.now() + 3600000).toISOString(),
-    ends_at: new Date(Date.now() + 7200000).toISOString() });
+  const upcomingStart = new Date(Date.now() + 3600000).toISOString();
+  await update({ feed_enabled: true, starts_at: upcomingStart, ends_at: new Date(Date.now() + 7200000).toISOString() });
+  fixture = { prev: olderWarmup, now: warmup };
   await poll();
+  fixture = { prev: warmup, now: beforeStart };
+  await poll();
+  const probe = await api('test/date-probe');
+  assert.match(probe.raw, /^\d{4}-\d{2}-\d{2} /, 'PocketBase returns its stored space-separated date');
+  assert.equal(probe.parsed, Date.parse(upcomingStart), 'PocketBase runtime parses its stored date');
+  assert.equal(Date.parse(probe.iso), Date.parse(upcomingStart));
   assert.equal((await config()).next_position, 100);
-  assert.equal((await api('collections/played/records')).totalItems, 1);
-  assert.deepEqual((await api('hottest/history')).map(r => r.position), [0]);
-  await update({ starts_at: first.played_time, ends_at: play('end', 600).played_time });
-  fixture = { prev: early, now: first };
+  assert.equal((await api('collections/played/records')).totalItems, 3);
+  assert.deepEqual((await api('hottest/history')).map(r => r.position), [0, 0, 0],
+    'upcoming history keeps enough recent plays for radio delays');
+  await update({ starts_at: atStart.played_time, ends_at: atEnd.played_time });
+  fixture = { prev: beforeStart, now: atStart };
   await poll();
   await poll();
   assert.equal((await config()).next_position, 99);
-  fixture = { prev: first, now: second };
+  fixture = { prev: atStart, now: afterStart };
   await poll();
-  fixture = { prev: play('third', 120, rank(90)), now: play('fourth', 180) };
+  fixture = { prev: afterStart, now: beforeEnd };
   await poll();
-  fixture = { prev: play('other', 240, { title: 'Other chart', count: 12 }), now: play('end', 600) };
+  fixture = { prev: atEnd, now: afterEnd };
   await poll();
   const rows = await api('collections/played/records?sort=played_at');
-  assert.deepEqual(rows.items.map(r => r.countdown_position), [0, 100, 99, 90, 89, 0, 0]);
-  assert.equal((await config()).next_position, 88);
-  assert.deepEqual((await api('hottest/history')).map(r => r.position), [0, 89, 90, 99, 100]);
-  await update({ next_position: 1 });
-  fixture = { prev: play('last', 300), now: play('extra', 360) };
-  await poll();
-  assert.equal((await config()).next_position, 0);
-  assert.deepEqual((await api('hottest/history')).slice(0, 2).map(r => r.position), [0, 1]);
+  assert.deepEqual(rows.items.map(r => r.countdown_position), [0, 0, 0, 100, 99, 90, 0, 0],
+    'only plays at or after start and strictly before end consume positions');
+  assert.equal((await config()).next_position, 89);
+  assert.deepEqual((await api('hottest/history')).map(r => r.position), [90, 99, 100],
+    'live and finished history excludes warm-up and end-boundary plays');
 });

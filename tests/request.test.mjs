@@ -49,6 +49,20 @@ test('missing static catalogue falls back to public songs with year filtering an
   } finally { globalThis.fetch = original; }
 });
 
+test('builds without a static catalogue use PocketBase without a guaranteed 404', async () => {
+  const original = globalThis.fetch;
+  const calls = [];
+  try {
+    globalThis.fetch = async url => {
+      calls.push(String(url));
+      return new Response(JSON.stringify({ items: [{ id: 'api-song' }], totalPages: 1 }));
+    };
+    assert.deepEqual(await loadCatalogue(2026, 'https://example.test', undefined, []), [{ id: 'api-song' }]);
+    assert.equal(calls.length, 1);
+    assert.match(calls[0], /^https:\/\/example\.test\/api\/collections\/songs\/records\?/);
+  } finally { globalThis.fetch = original; }
+});
+
 test('requests preserve terminal HTTP errors for workflow recovery', async () => {
   const original = globalThis.fetch;
   try {

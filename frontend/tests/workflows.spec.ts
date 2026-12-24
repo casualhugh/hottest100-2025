@@ -83,6 +83,27 @@ test('home fits short screens and shows seconds throughout the final day', async
   await expect(page.locator('.live-pill')).toHaveText('Hottest 100 live');
 });
 
+test('live tag appears once and hands back to the normal rules', async ({ page }) => {
+  await mockGame(page);
+  await page.clock.install();
+  await page.route('**/api/hottest/history', r => r.fulfill({ json: [{
+    id: 'tag', title: 'First Song', artist: 'Artist One', song: 'one', rule: 'Swap seats.',
+    position: 95, played_at: new Date(Date.now() - 60000).toISOString()
+  }] }));
+  await page.goto('/game/winter');
+  await expect(page.locator('.rule-label')).toHaveText('Song rule');
+  await page.clock.runFor(7500);
+  await expect(page.locator('.rule-label')).toHaveText('Your votes');
+  await page.clock.runFor(7500);
+  await expect(page.locator('.rule-label')).toHaveText('Countdown challenge');
+  await page.clock.runFor(15000);
+  await expect(page.getByText(/Tag @hughs\.clues/)).toBeVisible();
+  await page.clock.runFor(7500);
+  await expect(page.locator('.rule-label')).toHaveText('Your votes');
+  await page.clock.runFor(30000);
+  await expect(page.locator('.rule-label')).toHaveText('Countdown challenge');
+});
+
 for (const phase of ['upcoming', 'live']) {
   test(`game display shows the current track while ${phase}`, async ({ page }) => {
     await mockGame(page);
@@ -90,7 +111,9 @@ for (const phase of ['upcoming', 'live']) {
     await page.route('**/api/hottest/config', r => r.fulfill({ json: { event: config, local: false } }));
     await page.route('**/api/hottest/history', r => r.fulfill({ json: [{
       id: 'play', title: 'Sick', artist: 'Sly Withers', song: 'one', rule: 'Everyone swaps seats.',
-      position: phase === 'live' ? 100 : 0, played_at: new Date(Date.now() - 60000).toISOString()
+      position: phase === 'live' ? 100 : 0,
+      // Upcoming station metadata is immediate; only live countdown rules use the radio delay.
+      played_at: new Date(Date.now() - (phase === 'live' ? 60000 : 1000)).toISOString()
     }] }));
     await page.addInitScript(() => localStorage.setItem('hide-game-code', 'true'));
     await page.setViewportSize({ width: 767, height: 740 });

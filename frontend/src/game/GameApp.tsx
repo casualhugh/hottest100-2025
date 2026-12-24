@@ -433,7 +433,8 @@ function RuleDisplay({ game, history, connected, error, controls = true, refresh
       errors.forEach(name => document.removeEventListener(name, failed));
     };
   }, []);
-  const delay = game?.delay ?? localDelay; const play = visiblePlay(history, delay, now);
+  const delay = game?.delay ?? localDelay; const phase = event && eventPhase(event, now);
+  const play = visiblePlay(history, phase === 'upcoming' ? 0 : delay, now);
   const hits = playedIds(history, delay, now); const affected = game?.players.filter(p => p.songs.includes(play?.song || '')) || [];
   const hash = (s: string, max: number) => [...s].reduce((total, c) => total + c.charCodeAt(0), 0) % max;
   const rules = play && play.position > 0 ? [
@@ -442,7 +443,12 @@ function RuleDisplay({ game, history, connected, error, controls = true, refresh
     ...(count_msg[play.position] ? [{ label: 'Countdown challenge', text: count_msg[play.position] }] : [])
   ] : [];
   useEffect(() => { setRotation(0); const timer = setInterval(() => setRotation(n => n + 1), 7500); return () => clearInterval(timer); }, [play?.id]);
-  const active = rules[rotation % Math.max(1, rules.length)]; const phase = event && eventPhase(event, now);
+  // One 7.5-second slot on #95, #85, …, #5, after the first round of rules.
+  const tagTrack = phase === 'live' && play && play.position % 10 === 5;
+  const ruleIndex = tagTrack && rotation > 4 ? rotation - 1 : rotation;
+  const active = tagTrack && rotation === 4
+    ? { label: 'Your party', text: 'Having fun? Tag @hughs.clues in your story!' }
+    : rules[ruleIndex % Math.max(1, rules.length)];
   const joinURL = game ? appUrl(`/join/${game.game_code}`) : '';
   return <main className="display">
     <header className="display-header"><div className="game-invite">{game && showGameCode ? <>
