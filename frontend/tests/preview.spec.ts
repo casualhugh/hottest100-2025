@@ -40,15 +40,15 @@ test('rules editor follows the app route prefix', async ({ page }) => {
 
 test('preview root is a holding page without game API calls or radio', async ({ page }) => {
   test.skip(!preview, 'Run against a preview-mode server with TEST_APP_BASE_PATH=/_');
-  await page.clock.install({ time: new Date('2027-01-22T01:59:55Z') });
-  await page.clock.pauseAt(new Date('2027-01-22T02:00:00Z'));
+  await page.clock.install({ time: new Date('2027-01-22T00:59:55Z') });
+  await page.clock.pauseAt(new Date('2027-01-22T01:00:00Z'));
   const requests: string[] = [];
   await page.route('**/api/**', route => { requests.push(route.request().url()); return route.abort(); });
   for (const path of ['/', '/game/winter', '/_other']) {
     await page.goto(path);
-    await expect(page.getByText('23 January 2027 · Midday AEST')).toBeVisible();
+    await expect(page.locator('time')).toHaveText('Saturday 23 January 2027 at 11:00 am AEST / 12:00 pm AEDT');
     await expect(page.locator('.countdown strong').first()).toHaveText('1');
-    await expect(page.locator('time')).toHaveAttribute('datetime', '2027-01-23T12:00:00+10:00');
+    await expect(page.locator('time')).toHaveAttribute('datetime', '2027-01-23T01:00:00Z');
     await expect(page.locator('a[href^="/_"]')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'How to play' })).toHaveAttribute('href', '/how-to-play');
     await expect(page.locator('audio')).toHaveCount(0);

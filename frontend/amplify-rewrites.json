@@ -1,7 +1,42 @@
 [
   {
-    "source": "</^[^.]+$/>",
+    "source": "/",
     "target": "/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/how-to-play",
+    "target": "/how-to-play/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/how-to-play/",
+    "target": "/how-to-play/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/privacy-policy",
+    "target": "/privacy-policy/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/privacy-policy/",
+    "target": "/privacy-policy/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/terms-of-service",
+    "target": "/terms-of-service/index.html",
+    "status": "200"
+  },
+  {
+    "source": "/terms-of-service/",
+    "target": "/terms-of-service/index.html",
+    "status": "200"
+  },
+  {
+    "source": "</^[^.]+$/>",
+    "target": "/app.html",
     "status": "200"
   }
 ]

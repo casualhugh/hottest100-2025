@@ -7,6 +7,34 @@ applications:
         headers:
           - key: 'Cache-Control'
             value: 'no-cache, no-store, must-revalidate'
+      - pattern: '/app.html'
+        headers:
+          - key: 'Cache-Control'
+            value: 'no-cache, no-store, must-revalidate'
+          - key: 'X-Robots-Tag'
+            value: 'noindex, nofollow'
+      - pattern: '/**/index.html'
+        headers:
+          - key: 'Cache-Control'
+            value: 'no-cache, no-store, must-revalidate'
+      - pattern: '/robots.txt'
+        headers:
+          - key: 'Cache-Control'
+            value: 'no-cache, must-revalidate'
+          - key: 'Content-Type'
+            value: 'text/plain; charset=utf-8'
+      - pattern: '/sitemap.xml'
+        headers:
+          - key: 'Cache-Control'
+            value: 'no-cache, must-revalidate'
+          - key: 'Content-Type'
+            value: 'application/xml; charset=utf-8'
+      - pattern: '/llms.txt'
+        headers:
+          - key: 'Cache-Control'
+            value: 'no-cache, must-revalidate'
+          - key: 'Content-Type'
+            value: 'text/plain; charset=utf-8'
       - pattern: '/connection-check.html'
         headers:
           - key: 'Cache-Control'

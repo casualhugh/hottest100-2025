@@ -12,6 +12,7 @@
     "prepare:assets": "node ../utils/ocr-assets.mjs && node ../utils/rules-lexicon.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "postbuild": "node scripts/prerender.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test ../tests/core.test.mjs ../tests/catalogue.test.mjs ../tests/codes.test.mjs ../tests/request.test.mjs ../tests/routing.test.mjs ../tests/admin-search.test.mjs",

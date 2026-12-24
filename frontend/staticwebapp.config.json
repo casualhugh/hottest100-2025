@@ -1,6 +1,15 @@
 {
+  "routes": [
+    { "route": "/", "rewrite": "/index.html" },
+    { "route": "/how-to-play", "rewrite": "/how-to-play/index.html" },
+    { "route": "/how-to-play/", "rewrite": "/how-to-play/index.html" },
+    { "route": "/privacy-policy", "rewrite": "/privacy-policy/index.html" },
+    { "route": "/privacy-policy/", "rewrite": "/privacy-policy/index.html" },
+    { "route": "/terms-of-service", "rewrite": "/terms-of-service/index.html" },
+    { "route": "/terms-of-service/", "rewrite": "/terms-of-service/index.html" }
+  ],
   "navigationFallback": {
-    "rewrite": "index.html",
-    "exclude": ["*.{svg,png,jpg,gif}", "*.{css,scss}", "*.js"]
+    "rewrite": "/app.html",
+    "exclude": ["*.{svg,png,jpg,gif}", "*.{css,scss}", "*.js", "*.{txt,xml,json,wasm,gz}"]
   }
 }

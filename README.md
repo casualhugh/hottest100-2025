@@ -2,6 +2,8 @@
 
 React/Vite frontend with a PocketBase backend. The annual rebuild adds guest joining, social host accounts, optional votes, separate display/host controls and browser-only screenshot recognition. See [IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md) for the agreed scope.
 
+For public HTML, search metadata, AI crawler access and the required Amplify rewrite update, see [SEO.md](SEO.md).
+
 ## Local rehearsal
 
 Use Node.js 22.18+ (tests use built-in TypeScript stripping) and **PocketBase 0.43.0**. Download the appropriate binary from [the pinned release](https://github.com/pocketbase/pocketbase/releases/tag/v0.43.0); on Windows place `pocketbase.exe` in `backend/`. Binaries and local databases are ignored by git.

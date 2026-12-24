@@ -1,6 +1,6 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Copy as CopyIcon, Expand, Eye, EyeOff, Headphones, LogOut, Minimize, Pause, Pencil, Play as PlayIcon, Settings, Sparkles, Users, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Copy as CopyIcon, Expand, Eye, EyeOff, LogOut, Minimize, Pause, Pencil, Play as PlayIcon, Settings, Users, X } from 'lucide-react';
 import QRCode from 'qrcode';
 import { api, API_URL, ApiError, errorText, guest, pb, publicApi } from './api';
 import { eventPhase, matchVotes, playedIds, searchSongs, visiblePlay } from './core';
@@ -11,6 +11,9 @@ import { useLiveHlsAudio } from '../hooks/useLiveHlsAudio';
 import { APP_BASE_PATH, appUrl } from './deployment';
 import { isAppPath, launchedPreviewRedirect } from './routing';
 import LegalPage, { LegalLinks } from './LegalPages';
+import HowToPlayCopy from './HowToPlayCopy';
+import { EventStartTime, GameIntroduction } from './PublicContent';
+import { updatePageMetadata } from './seo-browser';
 import RuleSuggestions from './RuleSuggestions';
 import { canFullscreen, fullscreenElement, toggleFullscreen } from './browser-compat';
 import './game.css';
@@ -106,7 +109,7 @@ function Countdown({ startsAt }: { startsAt: string }) {
     { label: 'secs', value: Math.floor(left / 1000) % 60 },
   ];
   const first = left >= 86400000 ? 0 : 1;
-  return <div className="countdown" aria-label="Time until countdown">
+  return <div className="countdown" aria-label="Time until countdown" data-nosnippet>
     {units.slice(first, first + 3).map(({ label, value }, index) => <span key={label}>
       <strong>{String(value).padStart(index ? 2 : 1, '0')}</strong>{label}
     </span>)}
@@ -118,7 +121,7 @@ function EventMessage({ event }: { event: EventConfig }) {
   if (phase === 'unavailable') return <p>The game is taking a break. Check back soon.</p>;
   if (phase === 'live') return <p className="live-pill">Hottest 100 live</p>;
   return <div className="event-message"><Countdown startsAt={event.starts_at} />
-    <p>{new Date(event.starts_at).toLocaleString('en-AU', { dateStyle: 'full', timeStyle: 'short' })}</p></div>;
+    <p><EventStartTime startsAt={event.starts_at} /></p></div>;
 }
 function Home() {
   const { event, online, user, canEditRules, catalogue, catalogueError } = useApp(); const [code, setCode] = useState('');
@@ -131,6 +134,7 @@ function Home() {
   const navigate = useNavigate(); const phase = event && eventPhase(event);
   const canPlay = online && phase !== 'finished' && phase !== 'unavailable';
   return <main className="panel home"><div className="home-radio"><RadioButton /></div><RadioError /><h1>Hottest 100<br /><span>The Game</span></h1>
+    <GameIntroduction />
     {event && <EventMessage event={event} />}
     {location.state?.notice && <p className="home-notice" role="status">{location.state.notice}</p>}
     {canPlay && <>
@@ -180,40 +184,6 @@ function HowToPlay() {
   const from = location.state?.from;
   const backTo = typeof from === 'string' && (/^\/(game|display)\/[^/]+$/.test(from) || from === '/play') ? from : '/';
   return <Frame title="How to play" backTo={backTo} className="how-to-play"><HowToPlayCopy /></Frame>;
-}
-function HowToPlayCopy() {
-  const [example, setExample] = useState(0);
-  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  useEffect(() => {
-    if (paused) return;
-    const timer = window.setInterval(() => setExample(value => (value + 1) % 2), 7500);
-    return () => window.clearInterval(timer);
-  }, [paused]);
-  const examples = [
-    { label: 'Your votes', rule: 'Alex can only whisper until the next song.', extra: 'Forget? Take a sip.', explanation: 'Alex voted for this song, so Alex gets an extra challenge.' },
-    { label: 'Song rule', rule: 'Drink if you own airpods', extra: '', explanation: 'This song rule applies to everyone, whether they voted for the song or not.' },
-  ];
-  const active = examples[example];
-  return <>
-    <p className="how-intro">A drinking game for triple j's Hottest 100.</p>
-    <figure className="how-demo">
-      <div className="how-demo-screen" role="img" aria-label={`Example game: party code winter. ${active.label}: ${active.rule} ${active.extra} Headphones On by Addison Rae is playing. Alex, Sam and Jess are in the party.`}>
-        <div className="how-demo-header" aria-hidden="true"><div><span>Game code</span><strong>winter</strong></div><div className="how-demo-controls"><PlayIcon /><Settings /></div></div>
-        <div className="how-demo-stage" aria-hidden="true"><div className="how-demo-rule" key={example}><span className="eyebrow">{active.label}</span><p>{active.rule}</p><span className="how-demo-extra">{active.extra || '\u00a0'}</span></div></div>
-        <div className="how-demo-footer" aria-hidden="true"><strong>Headphones On</strong><span>Addison Rae</span><div>Alex <b>1/10</b><span>Sam <b>0/10</b></span>Jess <b>0/10</b></div></div>
-      </div>
-      <figcaption><p className="how-demo-caption">{active.explanation}</p><div className="how-demo-switcher" role="group" aria-label="Example rules">
-        {examples.map((item, index) => <button key={item.label} className="secondary" aria-pressed={example === index} onClick={() => { setExample(index); setPaused(true); }}>{item.label}</button>)}
-        <button className="secondary how-demo-pause" aria-label={paused ? 'Play example rotation' : 'Pause example rotation'} onClick={() => setPaused(value => !value)}>{paused ? <PlayIcon aria-hidden="true" /> : <Pause aria-hidden="true" />}</button>
-      </div></figcaption>
-    </figure>
-    <ol className="how-steps">
-      <li><span className="how-icon"><Headphones aria-hidden="true" /></span><div><h2>Listen together</h2><p>Get your mates together, put the game on the TV and get listening in.</p></div></li>
-      <li><span className="how-icon"><BookOpen aria-hidden="true" /></span><div><h2>Follow the rules</h2><p>As each song plays, a rule or challenge appears for the group.</p></div></li>
-      <li><span className="how-icon"><Sparkles aria-hidden="true" /></span><div><h2>Your pick, your challenge</h2><p>If you voted for the song, you get an extra challenge.</p></div></li>
-    </ol>
-    <p className="how-footnote">Didn't vote? *cough* bitch I guess you can still play along.</p>
-  </>;
 }
 function SignIn() {
   const { local, user, transfer } = useApp(); const [query] = useSearchParams(); const navigate = useNavigate();
@@ -752,21 +722,21 @@ function TransferRecovery() {
 }
 function PublicHoldingPage() {
   const now = useClock();
-  // AEST is UTC+10, including when southern states observe daylight saving.
-  const startsAt = '2027-01-23T12:00:00+10:00';
+  const startsAt = __BUNDLED_EVENT_CONFIG__.starts_at;
   return <div className="game-app"><main className="panel home holding-page">
     <h1>Hottest 100<br /><span>The Game</span></h1>
+    <GameIntroduction />
     <div className="event-message">
       {now < Date.parse(startsAt) ? <Countdown startsAt={startsAt} /> : <p>Hottest 100 live</p>}
-      <p><time dateTime={startsAt}>23 January 2027 · Midday AEST</time></p>
+      <p><EventStartTime startsAt={startsAt} /></p>
     </div>
-    <p className="fine">An unofficial party game for triple j's Hottest 100. Join friends, add your songs and follow the countdown challenges together.</p>
     <a className="subtle" href="/how-to-play">How to play</a>
     <LegalLinks />
   </main></div>;
 }
 function AppEntry() {
   const location = useLocation();
+  useEffect(() => { updatePageMetadata(`${APP_BASE_PATH === '/' ? '' : APP_BASE_PATH}${location.pathname}`, APP_BASE_PATH); }, [location.pathname]);
   const destination = launchedPreviewRedirect(location.pathname, location.search, location.hash, APP_BASE_PATH);
   return destination ? <Navigate to={destination} replace /> : <AppContent />;
 }
