@@ -53,6 +53,32 @@ async function mockGame(page: Page, guest = false) {
   return state;
 }
 
+for (const phase of ['upcoming', 'live']) {
+  test(`game display shows the current track while ${phase}`, async ({ page }) => {
+    await mockGame(page);
+    const config = { ...event, phase, starts_at: new Date(Date.now() + 3600000).toISOString() };
+    await page.route('**/api/hottest/config', r => r.fulfill({ json: { event: config, local: false } }));
+    await page.route('**/api/hottest/history', r => r.fulfill({ json: [{
+      id: 'play', title: 'Sick', artist: 'Sly Withers', song: 'one', rule: 'Everyone swaps seats.',
+      position: phase === 'live' ? 100 : 0, played_at: new Date(Date.now() - 60000).toISOString()
+    }] }));
+    await page.addInitScript(() => localStorage.setItem('hide-game-code', 'true'));
+    await page.setViewportSize({ width: 767, height: 740 });
+    await page.goto('/game/winter');
+    await expect(page.locator('.song-artist')).toHaveText('Sly Withers');
+    if (phase === 'upcoming') {
+      await expect(page.locator('.song-title')).toHaveText('Sick');
+      await expect(page.getByText('(Not part of countdown)')).toBeVisible();
+      await expect(page.locator('.players-strip')).toContainText('0/1');
+      await expect(page.getByText('Everyone swaps seats.')).toHaveCount(0);
+    } else {
+      await expect(page.locator('.song-title')).toHaveText('#100 Sick');
+      await expect(page.getByText('Everyone swaps seats.')).toBeVisible();
+      await expect(page.locator('.players-strip')).toContainText('1/1');
+    }
+  });
+}
+
 test('home offers the host a resume action and members their joined games', async ({ page }) => {
   await mockGame(page);
   await page.goto('/');

@@ -101,7 +101,7 @@ function EventMessage({ event }: { event: EventConfig }) {
   if (phase === 'unavailable') return <p>The game is taking a break. Check back soon.</p>;
   if (phase === 'live') return <p className="live-pill">The countdown is on</p>;
   const seconds = Math.max(0, Math.floor((Date.parse(event.starts_at) - now) / 1000));
-  return <div className="event-message"><p>Back for the {event.year} countdown</p><div className="countdown" aria-label="Time until countdown">
+  return <div className="event-message"><p>Come back in</p><div className="countdown" aria-label="Time until countdown">
     {[[Math.floor(seconds / 86400), 'days'], [Math.floor(seconds / 3600) % 24, 'hours'], [Math.floor(seconds / 60) % 60, 'mins']].map(([n, label]) => <span key={label}><strong>{n}</strong>{label}</span>)}
   </div><p>{new Date(event.starts_at).toLocaleString('en-AU', { dateStyle: 'full', timeStyle: 'short' })}</p></div>;
 }
@@ -411,7 +411,7 @@ function RuleDisplay({ game, history, connected, error, controls = true, refresh
   const delay = game?.delay ?? localDelay; const play = visiblePlay(history, delay, now);
   const hits = playedIds(history, delay, now); const affected = game?.players.filter(p => p.songs.includes(play?.song || '')) || [];
   const hash = (s: string, max: number) => [...s].reduce((total, c) => total + c.charCodeAt(0), 0) % max;
-  const rules = play ? [
+  const rules = play && play.position > 0 ? [
     { label: 'Song rule', text: play.rule || no_match[hash(play.title, no_match.length)] },
     ...(affected.length ? [{ label: 'Your votes', text: affected.map(p => p.name).join(', ') + ' ' + (affected.length > 1 ? group[hash(play.title, group.length)] : individual[hash(play.title, individual.length)]) }] : []),
     ...(count_msg[play.position] ? [{ label: 'Countdown challenge', text: count_msg[play.position] }] : [])
@@ -451,7 +451,11 @@ function RuleDisplay({ game, history, connected, error, controls = true, refresh
       {phase === 'live' && active ? <><p className="rule-label">{active.label}</p><FitRule text={active.text} /></> : phase === 'live' ? <><p className="rule-label">Ready when the music is</p><FitRule text={history.length ? 'Syncing with your radio…' : 'Waiting for the next countdown song…'} /></> : event ? <EventMessage event={event} /> : <p>Loading event…</p>}
     </section>
     <footer className="song-footer">
-      {play && phase === 'live' && <><div className="song-title">{play.position > 0 && <span>#{play.position} </span>}{play.title}</div><div className="song-artist">{play.artist}</div></>}
+      {play && (phase === 'live' || phase === 'upcoming') && <>
+        <div className="song-title">{phase === 'live' && play.position > 0 && <span>#{play.position} </span>}{play.title}</div>
+        <div className="song-artist">{play.artist}</div>
+        {(phase === 'upcoming' || !play.position) && <div className="fine">(Not part of countdown)</div>}
+      </>}
       {game && <div className="players-strip">{game.players.map(p => <span key={p.id}><strong>{p.name}</strong> {p.songs.filter(id => hits.has(id)).length}/{p.songs.length}</span>)}</div>}
     </footer>
   </main>;

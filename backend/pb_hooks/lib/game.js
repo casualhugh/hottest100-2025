@@ -31,6 +31,9 @@ module.exports = {
   ingest(event, item, app = $app) {
     const title = String(item.title || ""); const artist = String(item.artist || "");
     if (!title || !artist || !item.event_key || !Number.isFinite(Date.parse(item.played_at))) throw new BadRequestError("Invalid play event.");
+    const existing = app.findRecordsByFilter("played", "event = {:e} && session = {:s} && event_key = {:k}", "", 1, 0,
+      { e: event.id, s: event.getString("session"), k: item.event_key });
+    if (existing.length) return existing[0];
     let song = item.song ? app.findRecordById("songs", item.song) : null;
     if (song && song.getInt("year") !== event.getInt("year")) throw new BadRequestError("Wrong catalogue year.");
     if (!song) {
@@ -41,11 +44,16 @@ module.exports = {
         (s.get("aliases") || []).some(a => this.normalise(a) === this.normalise(artist)));
       if (matches.length === 1) song = matches[0];
     }
-    try { return app.findFirstRecordByFilter("played", "event = {:e} && session = {:s} && event_key = {:k}",
-      { e: event.id, s: event.getString("session"), k: item.event_key }); } catch (_) {}
+    // Only a new feed play consumes a position. The caller saves the event in this transaction.
+    let position = item.position || 0;
+    if (item.countdown) {
+      const next = event.getInt("next_position");
+      if (!position && next >= 1 && next <= 100) position = next;
+      if (position) event.set("next_position", position - 1);
+    }
     const play = new Record(app.findCollectionByNameOrId("played"));
     play.load({ event: event.id, session: event.getString("session"), song: song?.id || "", title, artist,
-      event_key: String(item.event_key), played_at: new Date(item.played_at).toISOString(), countdown_position: item.position || 0 });
+      event_key: String(item.event_key), played_at: new Date(item.played_at).toISOString(), countdown_position: position });
     app.save(play); return play;
   }
 };
