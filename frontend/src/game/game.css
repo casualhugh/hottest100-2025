@@ -54,7 +54,21 @@ input:focus-visible, button:focus-visible, a:focus-visible, select:focus-visible
 .inline { display: flex; gap: 8px; align-items: center; }.inline input { min-width: 0; flex: 1; }.inline button { width: auto; flex-shrink: 0; }
 section.import-panel, .panel > section { margin: 24px 0; border-top: 1px solid #ffffff30; padding-top: 24px; }
 .error { background: #290d18b0; border-left: 4px solid #fff; padding: 12px; border-radius: 5px; overflow-wrap: anywhere; }
-.countdown { display: flex; justify-content: center; gap: 28px; margin: 16px 0; }.countdown span { display: grid; text-align: center; font-size: 1rem; }.countdown strong { font-size: clamp(2rem, 7vw, 3.5rem); line-height: 1.1; }
+.countdown { display: flex; justify-content: center; gap: clamp(12px, 4vw, 28px); margin: 16px 0; }.countdown span { display: grid; text-align: center; font-size: 1rem; }.countdown strong { font-size: clamp(2rem, 7vw, 3.5rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
+@media (min-width: 701px) and (max-height: 850px) {
+  .panel.home { padding-block: 1.5dvh; }
+  .home h1 { margin-block: 1dvh; font-size: clamp(2rem, 6dvh, 3.25rem); }
+  .home .event-message, .home .home-actions, .home .rule-suggestions { margin-block: 1.5dvh; }
+  .home .event-message p, .home .countdown { margin-block: 1dvh; }
+  .home .countdown strong { font-size: clamp(2rem, 6.5dvh, 3.5rem); }
+  .home .home-links { margin-top: 1dvh; }
+  .home .legal-links { margin: 1dvh 0 0; }
+}
+@media (min-width: 701px) and (max-height: 540px) {
+  .home h1 br { display: none; }
+  .home h1 span { margin-left: .3em; }
+  .home .rule-suggestions summary { min-height: 44px; }
+}
 .event-message { text-align: center; margin: 32px 0; }.live-pill { display: inline-block; border: 1px solid #fff8; border-radius: 20px; padding: 6px 16px; }
 .tabs { display: flex; gap: 8px; margin: 16px 0; }.tabs button { padding: 11px 8px; }
 .search-results, .vote-list { padding: 0; list-style: none; }.search-results li { border-bottom: 1px solid #fff3; }

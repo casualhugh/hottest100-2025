@@ -55,9 +55,7 @@ test('preview root is a holding page without game API calls or radio', async ({ 
     expect(requests).toEqual([]);
   }
   await page.clock.fastForward(60000);
-  await expect(page.locator('.countdown strong').first()).toHaveText('0');
-  await expect(page.locator('.countdown strong').nth(1)).toHaveText('23');
-  await expect(page.locator('.countdown strong').nth(2)).toHaveText('59');
+  await expect(page.locator('.countdown strong')).toHaveText(['23', '59', '00']);
   await page.getByRole('link', { name: 'How to play' }).click();
   await expect(page).toHaveURL(/\/how-to-play$/);
   await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible();

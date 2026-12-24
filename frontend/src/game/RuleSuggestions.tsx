@@ -18,7 +18,7 @@ export default function RuleSuggestions({ songs, catalogueError, year }: { songs
   // Advance from the server clock, even when the phone's clock is incorrect.
   const serverNow = Date.parse(data.server_time) + Math.max(0, now - state.updated);
   const open = data.open && !!data.closes_at && serverNow < Date.parse(data.closes_at);
-  if (!open) return <p className="fine">Rule suggestions are closed for this countdown.</p>;
+  if (!open) return null;
   const matches = searchSongs(songs.filter(item => item.year === year), query);
   return <details className="rule-suggestions">
     <summary>Suggest a song rule<ChevronDown aria-hidden="true" /></summary>

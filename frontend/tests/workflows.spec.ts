@@ -53,6 +53,34 @@ async function mockGame(page: Page, guest = false) {
   return state;
 }
 
+test('home fits short screens and shows seconds throughout the final day', async ({ page }) => {
+  await mockGame(page);
+  const start = Date.parse('2027-01-23T02:00:00Z');
+  await page.clock.install({ time: start - 86405000 });
+  await page.clock.pauseAt(start - 86400000);
+  const config = { ...event, phase: 'auto', starts_at: new Date(start).toISOString() };
+  await page.route('**/api/hottest/config', r => r.fulfill({ json: { event: config, local: false } }));
+  await page.route('**/api/hottest/rule-suggestions', r => r.fulfill({ json: {
+    year: event.year, open: true, server_time: new Date().toISOString(), closes_at: event.ends_at
+  } }));
+  await page.goto('/');
+  await expect(page.locator('.rule-suggestions summary')).toBeVisible();
+  const digits = page.locator('.countdown strong');
+  await expect(digits).toHaveText(['1', '00', '00']);
+  for (const [width, height] of [[960, 480], [1024, 540], [1280, 600], [1366, 768], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(() => document.documentElement.scrollHeight), String(height)).toBeLessThanOrEqual(height);
+  }
+  await page.clock.fastForward(1000);
+  await expect(digits).toHaveText(['23', '59', '59']);
+  await page.clock.fastForward(82800000);
+  await expect(digits).toHaveText(['0', '59', '59']);
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.clock.fastForward(3599000);
+  await expect(page.locator('.live-pill')).toHaveText('Hottest 100 live');
+});
+
 for (const phase of ['upcoming', 'live']) {
   test(`game display shows the current track while ${phase}`, async ({ page }) => {
     await mockGame(page);

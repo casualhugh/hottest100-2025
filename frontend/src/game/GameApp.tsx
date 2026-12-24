@@ -95,15 +95,29 @@ function Copy({ text, label }: { text: string; label: string }) {
 function Frame({ children, title, backTo = '/', backLabel, className = '' }: { children: React.ReactNode; title: string; backTo?: string; backLabel?: string; className?: string }) {
   return <main className={`panel ${className}`}><div className="panel-toolbar"><Link className="back" to={backTo}><ArrowLeft aria-hidden="true" />{backLabel ?? (backTo === '/' ? 'Home' : 'Back to game')}</Link><RadioButton /></div><RadioError /><h1>{title}</h1>{children}</main>;
 }
+function Countdown({ startsAt }: { startsAt: string }) {
+  const now = useClock();
+  const left = Math.max(0, Date.parse(startsAt) - now);
+  const units = [
+    { label: 'days', value: Math.floor(left / 86400000) },
+    { label: 'hours', value: Math.floor(left / 3600000) % 24 },
+    { label: 'mins', value: Math.floor(left / 60000) % 60 },
+    { label: 'secs', value: Math.floor(left / 1000) % 60 },
+  ];
+  const first = left >= 86400000 ? 0 : 1;
+  return <div className="countdown" aria-label="Time until countdown">
+    {units.slice(first, first + 3).map(({ label, value }, index) => <span key={label}>
+      <strong>{String(value).padStart(index ? 2 : 1, '0')}</strong>{label}
+    </span>)}
+  </div>;
+}
 function EventMessage({ event }: { event: EventConfig }) {
   const now = useClock(); const phase = eventPhase(event, now);
   if (phase === 'finished') return <div className="event-message"><h2>{event.finished_message}</h2></div>;
   if (phase === 'unavailable') return <p>The game is taking a break. Check back soon.</p>;
-  if (phase === 'live') return <p className="live-pill">The countdown is on</p>;
-  const seconds = Math.max(0, Math.floor((Date.parse(event.starts_at) - now) / 1000));
-  return <div className="event-message"><p>Come back in</p><div className="countdown" aria-label="Time until countdown">
-    {[[Math.floor(seconds / 86400), 'days'], [Math.floor(seconds / 3600) % 24, 'hours'], [Math.floor(seconds / 60) % 60, 'mins']].map(([n, label]) => <span key={label}><strong>{n}</strong>{label}</span>)}
-  </div><p>{new Date(event.starts_at).toLocaleString('en-AU', { dateStyle: 'full', timeStyle: 'short' })}</p></div>;
+  if (phase === 'live') return <p className="live-pill">Hottest 100 live</p>;
+  return <div className="event-message"><Countdown startsAt={event.starts_at} />
+    <p>{new Date(event.starts_at).toLocaleString('en-AU', { dateStyle: 'full', timeStyle: 'short' })}</p></div>;
 }
 function Home() {
   const { event, online, user, canEditRules, catalogue, catalogueError } = useApp(); const [code, setCode] = useState('');
@@ -722,14 +736,10 @@ function PublicHoldingPage() {
   const now = useClock();
   // AEST is UTC+10, including when southern states observe daylight saving.
   const startsAt = '2027-01-23T12:00:00+10:00';
-  const seconds = Math.max(0, Math.floor((Date.parse(startsAt) - now) / 1000));
   return <div className="game-app"><main className="panel home holding-page">
     <h1>Hottest 100<br /><span>The Game</span></h1>
     <div className="event-message">
-      <p>{seconds > 0 ? 'Counting down to the Hottest 100' : 'The countdown is on'}</p>
-      <div className="countdown" aria-label="Time until countdown">
-        {[[Math.floor(seconds / 86400), 'days'], [Math.floor(seconds / 3600) % 24, 'hours'], [Math.floor(seconds / 60) % 60, 'mins']].map(([n, label]) => <span key={label}><strong>{n}</strong>{label}</span>)}
-      </div>
+      {now < Date.parse(startsAt) ? <Countdown startsAt={startsAt} /> : <p>Hottest 100 live</p>}
       <p><time dateTime={startsAt}>23 January 2027 · Midday AEST</time></p>
     </div>
     <p className="fine">An unofficial party game for triple j's Hottest 100. Join friends, add your songs and follow the countdown challenges together.</p>
