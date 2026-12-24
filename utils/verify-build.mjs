@@ -13,10 +13,16 @@ for (const page of ['', 'how-to-play', 'privacy-policy', 'terms-of-service']) {
   const publicHtml = await readFile(resolve(dist, page, 'index.html'), 'utf8');
   assert.ok(publicHtml.includes(`<link rel="canonical" href="${site}/${page}"`), `Missing canonical for /${page}`);
   assert.ok(publicHtml.includes('name="description"'), `Missing description for /${page}`);
+  assert.ok(publicHtml.includes(`property="og:image" content="${site}/icon.png"`), `Missing Open Graph thumbnail for /${page}`);
+  assert.ok(publicHtml.includes(`name="twitter:image" content="${site}/icon.png"`), `Missing X thumbnail for /${page}`);
   assert.ok(!publicHtml.includes('<div id="root"></div>'), `Empty public HTML for /${page}`);
   assert.equal(publicHtml.includes('noindex, nofollow'), base === '/_', `Unexpected indexing for /${page}`);
 }
 const guide = await readFile(resolve(dist, 'how-to-play/index.html'), 'utf8');
+const shareImage = await readFile(resolve(dist, 'icon.png'));
+assert.ok(shareImage.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), 'Share image must be a PNG');
+assert.equal(shareImage.readUInt32BE(16), 512, 'Share image width must match metadata');
+assert.equal(shareImage.readUInt32BE(20), 512, 'Share image height must match metadata');
 assert.ok(guide.includes('Set up your Hottest 100 drinking game') && guide.includes('Your votes:'), 'Missing static game instructions');
 assert.ok(!html.includes('class="countdown"'), 'Live countdown must not be frozen into static HTML');
 const app = await readFile(resolve(dist, 'app.html'), 'utf8');

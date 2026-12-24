@@ -4,6 +4,8 @@
 
 Each public page has a unique title and description, a canonical URL and social sharing metadata. The homepage and guide include WebSite, WebPage and WebApplication JSON-LD describing real game features. Game, account, invitation, display and admin routes use a separate `app.html` with `noindex, nofollow` and no homepage canonical. The countdown has `data-nosnippet` so Google can exclude its changing digits from result descriptions.
 
+Shared links include an Open Graph image and X card image using the existing 512 × 512 PNG logo. The absolute HTTPS image URL, dimensions, MIME type and alt text appear in the initial HTML so social crawlers can read them without JavaScript. X keeps the square `summary` card format. Open Graph is the common metadata format for social and messaging link previews; no Reddit-specific tags or tracking SDK is required. Each platform controls the final display, may cache old previews, and may omit thumbnails based on its settings. After deployment, check the homepage in [Facebook's Sharing Debugger](https://developers.facebook.com/tools/debug/) and [LinkedIn's Post Inspector](https://www.linkedin.com/post-inspector/). If the image artwork changes later, use a new image filename to avoid old cached thumbnails. See the [Open Graph specification](https://ogp.me/).
+
 The canonical origin is `https://www.hottest100game.com`, matching the live apex-to-www redirect checked on 24 December 2026. If the preferred host changes, update `frontend/src/game/seo.ts` and rebuild. In Amplify, change the existing apex-to-www domain redirect from temporary 302 to permanent 301 if www is intended to remain the primary host. Preserve paths and query strings.
 
 ## Deployment

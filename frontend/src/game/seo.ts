@@ -1,6 +1,8 @@
 // Match the host currently used by the production domain redirect.
 export const SITE_URL = 'https://www.hottest100game.com';
 export const SITE_NAME = 'Hottest 100 The Game';
+// Use the existing square PNG logo for link thumbnails across sharing apps.
+export const SHARE_IMAGE = { url: `${SITE_URL}/icon.png`, width: 512, height: 512, alt: 'Hottest 100 The Game logo: two red bottles clinking' };
 export const GAME_DESCRIPTION = "Play a Hottest 100 drinking game with your mates. Host a party, add your votes and follow live song rules and personal challenges on your phone or TV.";
 
 export const PUBLIC_PAGES = {
@@ -54,9 +56,17 @@ export function renderSeoHead(pathname: string, base: '/' | '/_') {
     `<meta property="og:locale" content="en_AU" />`,
     `<meta property="og:title" content="${escapeAttribute(meta.title)}" />`,
     `<meta property="og:description" content="${escapeAttribute(meta.description)}" />`,
+    `<meta property="og:image" content="${SHARE_IMAGE.url}" />`,
+    `<meta property="og:image:secure_url" content="${SHARE_IMAGE.url}" />`,
+    `<meta property="og:image:type" content="image/png" />`,
+    `<meta property="og:image:width" content="${SHARE_IMAGE.width}" />`,
+    `<meta property="og:image:height" content="${SHARE_IMAGE.height}" />`,
+    `<meta property="og:image:alt" content="${escapeAttribute(SHARE_IMAGE.alt)}" />`,
     `<meta name="twitter:card" content="summary" />`,
     `<meta name="twitter:title" content="${escapeAttribute(meta.title)}" />`,
     `<meta name="twitter:description" content="${escapeAttribute(meta.description)}" />`,
+    `<meta name="twitter:image" content="${SHARE_IMAGE.url}" />`,
+    `<meta name="twitter:image:alt" content="${escapeAttribute(SHARE_IMAGE.alt)}" />`,
     ...(meta.canonical ? [`<link rel="canonical" href="${meta.canonical}" />`, `<meta property="og:url" content="${meta.canonical}" />`] : []),
     ...(data ? [`<script id="site-structured-data" type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`] : []),
   ].join('\n    ');
