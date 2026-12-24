@@ -54,10 +54,30 @@
           xhr.send();
         } catch (error) { finish(detail(error)); }
       }
+      function layoutFeatures() {
+        var flex = document.createElement('div');
+        flex.style.cssText = 'position:absolute;visibility:hidden;display:flex;flex-direction:column;row-gap:1px;padding:0;border:0';
+        for (var i = 0; i < 2; i++) {
+          var child = document.createElement('div');
+          child.style.cssText = 'height:1px;min-height:1px;margin:0;padding:0;border:0';
+          flex.appendChild(child);
+        }
+        document.body.appendChild(flex);
+        var flexGap = flex.scrollHeight === 3;
+        document.body.removeChild(flex);
+        function supports(property, value) { return !!(window.CSS && CSS.supports && CSS.supports(property, value)); }
+        var root = document.documentElement;
+        line('Viewport: ' + window.innerWidth + ' × ' + window.innerHeight + ' CSS pixels; device pixel ratio: ' + window.devicePixelRatio);
+        line('Layout: flex gap=' + flexGap + ', grid=' + supports('display', 'grid') + ', dvh=' + supports('height', '100dvh') + ', clamp=' + supports('font-size', 'clamp(1rem, 2vw, 3rem)'));
+        line('CSS: inset=' + supports('inset', '0') + ', min()=' + supports('width', 'min(100%, 400px)') + ', alpha hex=' + supports('color', '#ffffff80'));
+        line('Fullscreen: standard=' + (typeof root.requestFullscreen === 'function') + ', enabled=' + document.fullscreenEnabled + ', WebKit=' + (typeof (root.webkitRequestFullscreen || root.webkitRequestFullScreen) === 'function') + ', WebKit enabled=' + document.webkitFullscreenEnabled);
+        line('Native dialog=' + (typeof document.createElement('dialog').showModal === 'function'));
+      }
       function start() {
         run.disabled = true;
         results.textContent = 'Browser: ' + navigator.userAgent + '\nDevice time: ' + new Date().toString() + '\nAPI: ' + api +
           '\nFeatures: fetch=' + (typeof window.fetch) + ', AbortController=' + (typeof window.AbortController) + ', EventSource=' + (typeof window.EventSource);
+        layoutFeatures();
         xhrCheck('Basic HTTPS request', api + '/api/health', false, function () {
           xhrCheck('Game config with JSON header (requires CORS preflight)', api + '/api/hottest/config', true, function () {
             if (!window.fetch || !window.AbortController) {

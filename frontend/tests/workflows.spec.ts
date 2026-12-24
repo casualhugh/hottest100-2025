@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import postcss from 'postcss';
+import { readFile } from 'node:fs/promises';
 
 const host = { id: 'host', name: 'Hugh', guest: false, collectionId: 'users', collectionName: 'users' };
 const event = { id: 'event', title: 'Hottest 100', year: 2026, enabled: true, phase: 'live', starts_at: '2026-01-01T00:00:00Z', ends_at: '2099-01-01T00:00:00Z', default_delay: 30 };
@@ -428,4 +430,76 @@ test('a pending guest transfer remains recoverable after a failed attempt', asyn
   await page.getByRole('button', { name: 'Finish moving my votes' }).click();
   await expect(page.getByRole('complementary', { name: 'Guest vote recovery' })).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('pending-guest-transfer:http://127.0.0.1:8090'))).toBeNull();
+});
+
+test('legacy TV display keeps the footer at viewport bottom and settings on the right', async ({ page }) => {
+  await mockGame(page);
+  const config = { ...event, phase: 'upcoming', starts_at: new Date(Date.now() + 3600000).toISOString() };
+  await page.route('**/api/hottest/config', r => r.fulfill({ json: { event: config, local: false } }));
+  // When running against a production build, emulate the older CSS parser by
+  // dropping declarations the TV doesn't understand, leaving fallback values.
+  await page.route('**/assets/*.css', async route => {
+    const filename = new URL(route.request().url()).pathname.split('/').pop()!;
+    const css = postcss.parse(await readFile(new URL('../dist/assets/' + filename, import.meta.url), 'utf8'));
+    css.walkDecls(decl => {
+      if (/^(inset|gap|row-gap|column-gap|grid-gap)$/.test(decl.prop) ||
+          /dvh|clamp\(|(?:^|\s)(?:min|max)\(|env\(/.test(decl.value) ||
+          (decl.prop === 'display' && decl.value === 'grid')) decl.remove();
+    });
+    await route.fulfill({ contentType: 'text/css', body: css.toString() });
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined, configurable: true });
+    Object.defineProperty(Element.prototype, 'webkitRequestFullscreen', { value: undefined, configurable: true });
+    Object.defineProperty(Element.prototype, 'webkitRequestFullScreen', { value: undefined, configurable: true });
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { value: undefined, configurable: true });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { value: undefined, configurable: true });
+  });
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/game/winter');
+  await expect(page.locator('.countdown strong').first()).toBeVisible();
+  // Simulate missing layout features on the modern test engine. This exercises
+  // fallback styles, not an actual Tizen/old-Chromium implementation.
+  await page.evaluate(() => document.documentElement.classList.add('no-flex-gap', 'no-grid'));
+  await page.addStyleTag({ content: '.display-header, .game-invite, .display-buttons, .countdown, .players-strip { gap: 0 !important; }' });
+  const footer = await page.locator('.song-footer').boundingBox();
+  const invite = await page.locator('.invite-text').boundingBox();
+  const qr = await page.locator('.display-qr').boundingBox();
+  const digits = await page.locator('.countdown span').evaluateAll(elements => elements.map(el => el.getBoundingClientRect().toJSON()));
+  expect(footer!.y + footer!.height).toBeCloseTo(600, 0);
+  expect(invite!.x - (qr!.x + qr!.width)).toBeGreaterThanOrEqual(12);
+  expect(digits[1].x - digits[0].right).toBeGreaterThanOrEqual(12);
+  await expect(page.getByRole('button', {name: 'Full screen', exact: true})).toHaveCount(0);
+  await page.getByRole('button', { name: 'Display settings' }).click();
+  const panel = page.getByRole('dialog', { name: 'Display settings' });
+  await expect(panel).toBeVisible();
+  const bounds = await panel.boundingBox();
+  expect(bounds!.x + bounds!.width).toBeCloseTo(1280, 0);
+  expect(bounds!.height).toBeCloseTo(600, 0);
+  await expect(page.locator('.display-settings-backdrop')).toBeVisible();
+  await panel.getByRole('button', { name: 'Close display settings' }).click();
+  await expect(panel).toBeHidden();
+});
+
+test('WebKit fullscreen methods and events work when standard API is absent', async ({ page }) => {
+  await mockGame(page);
+  await page.addInitScript(() => {
+    let active: Element | null = null;
+    Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined, configurable: true });
+    Object.defineProperty(document, 'webkitFullscreenEnabled', { value: true });
+    Object.defineProperty(document, 'webkitFullscreenElement', { get: () => active });
+    Object.defineProperty(Element.prototype, 'webkitRequestFullscreen', { configurable: true, value: function () {
+      active = document.documentElement; document.dispatchEvent(new Event('webkitfullscreenchange'));
+    } });
+    Object.defineProperty(document, 'webkitExitFullscreen', { value: () => {
+      active = null; document.dispatchEvent(new Event('webkitfullscreenchange'));
+    } });
+    Object.defineProperty(document, 'exitFullscreen', { value: undefined });
+  });
+  await page.goto('/play');
+  await page.getByRole('button', { name: 'Full screen', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeVisible();
+  await page.getByRole('button', { name: 'Exit full screen' }).click();
+  await expect(page.getByRole('button', { name: 'Full screen', exact: true })).toBeVisible();
 });
